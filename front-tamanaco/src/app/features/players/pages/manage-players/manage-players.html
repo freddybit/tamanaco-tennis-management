@@ -2,8 +2,8 @@
   <section>
     <h1>Buscar jugadores</h1>
     <div>
-      <p>Nº de jugadores: {{ playersCount }} </p>
-      <p>Nº de clubes: {{ clubsCount }} </p>
+      <p>Nº de jugadores: {{ playersCount() }}</p>
+      <p>Nº de clubes: {{ clubsCount() }}</p>
     </div>
   </section>
   <section>
@@ -12,8 +12,21 @@
       <span>Agregar jugador</span>
     </a>
   </section>
-  <section>
-    <players-table [players]="players()"></players-table>
-  </section>
 
+  @if (errorMessage()) {
+    <section class="error-banner" role="alert">
+      <p>{{ errorMessage() }}</p>
+      <button type="button" (click)="fetchPlayers()">Reintentar</button>
+    </section>
+  }
+
+  @if (isLoading()) {
+    <section>
+      <p>Cargando jugadores...</p>
+    </section>
+  } @else {
+    <section>
+      <players-table [players]="players()"></players-table>
+    </section>
+  }
 </article>
