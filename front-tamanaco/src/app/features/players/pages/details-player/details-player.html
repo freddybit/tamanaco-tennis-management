@@ -54,7 +54,13 @@
           <dt>Sexo</dt>
           <dd>{{ p.sex === 'M' ? 'Masculino' : p.sex === 'F' ? 'Femenino' : p.sex }}</dd>
           <dt>Ubicación</dt>
-          <dd>{{ p.place?.name || 'No registrada' }}</dd>
+          <dd>
+            @if (p.place) {
+              {{ p.place.name }}@if (p.place.place) {, {{ p.place.place.name }}}@if (p.place.place?.place) {, {{ p.place.place?.place?.name }}}
+            } @else {
+              No registrada
+            }
+          </dd>
         </dl>
       </section>
 
@@ -101,6 +107,9 @@
           <ul>
             @for (ptc of p.playerTennisCategories; track ptc.plaTenCatKey) {
               <li>
+                @if (ptc.tennisCategory?.ranking?.name) {
+                  {{ ptc.tennisCategory?.ranking?.name }} —
+                }
                 {{ ptc.tennisCategory?.categoryName || ('Categoría #' + ptc.tennisCategory_catKey) }}
                 — Posición: #{{ ptc.rankingPosition }}
               </li>

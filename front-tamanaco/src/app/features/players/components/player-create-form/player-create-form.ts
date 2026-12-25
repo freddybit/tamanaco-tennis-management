@@ -92,14 +92,17 @@ export class PlayerCreateForm implements OnInit {
 
     phones: new FormArray([
       new FormGroup({
-        areaCode: new FormControl('+58', { nonNullable: true }),
+        areaCode: new FormControl('+58', {
+          nonNullable: true,
+          validators: [Validators.required, Validators.maxLength(10)],
+        }),
         operatorCode: new FormControl('414', {
           nonNullable: true,
-          validators: [Validators.required],
+          validators: [Validators.required, Validators.maxLength(10)],
         }),
         phoneNumber: new FormControl('', {
           nonNullable: true,
-          validators: [Validators.required],
+          validators: [Validators.required, Validators.maxLength(20)],
         }),
       }),
     ]),
@@ -210,14 +213,17 @@ export class PlayerCreateForm implements OnInit {
       for (const phone of player.phones) {
         this.phones.push(
           new FormGroup({
-            areaCode: new FormControl(phone.areaCode, { nonNullable: true }),
+            areaCode: new FormControl(phone.areaCode, {
+              nonNullable: true,
+              validators: [Validators.required, Validators.maxLength(10)],
+            }),
             operatorCode: new FormControl(phone.operatorCode, {
               nonNullable: true,
-              validators: [Validators.required],
+              validators: [Validators.required, Validators.maxLength(10)],
             }),
             phoneNumber: new FormControl(phone.phoneNumber, {
               nonNullable: true,
-              validators: [Validators.required],
+              validators: [Validators.required, Validators.maxLength(20)],
             }),
           }),
         );
@@ -352,14 +358,17 @@ export class PlayerCreateForm implements OnInit {
   addPhone(): void {
     this.phones.push(
       new FormGroup({
-        areaCode: new FormControl('+58', { nonNullable: true }),
+        areaCode: new FormControl('+58', {
+          nonNullable: true,
+          validators: [Validators.required, Validators.maxLength(10)],
+        }),
         operatorCode: new FormControl('412', {
           nonNullable: true,
-          validators: [Validators.required],
+          validators: [Validators.required, Validators.maxLength(10)],
         }),
         phoneNumber: new FormControl('', {
           nonNullable: true,
-          validators: [Validators.required],
+          validators: [Validators.required, Validators.maxLength(20)],
         }),
       }),
     );
