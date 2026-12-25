@@ -1,24 +1,47 @@
 <article>
     <section>
-        <img alt="Logo de la Liga de Tenis Tamanaco" src="images/logo/tamanaco-logo.png" />
+        <img alt="Logo de la Liga de Tenis Tamanaco" src="images/logos/tamanaco-logo.png" />
         <div>
             <h2>Iniciar sesión</h2>
             <p>Solo participantes de las Ligas de Tenis Tamanaco</p>
         </div>
-        <form id="login">
+        <form id="login" [formGroup]="loginForm" (ngSubmit)="onLogin()">
             <legend>
                 completar datos
             </legend>
+
+            @if (errorMessage(); as message) {
+                <p class="error-banner" role="alert">{{ message }}</p>
+            }
+
             <label for="id">
-                CEDULA
-                <input id="id" type="text" placeholder="cedula" name="userId" />
+                CORREO O CÉDULA
+                <input
+                    id="id"
+                    type="text"
+                    placeholder="correo@ejemplo.com o cédula"
+                    formControlName="identifier"
+                    autocomplete="username"
+                />
             </label>
             <label for="password">
                 CONTRASEÑA
-                <input id="password" type="password" placeholder="contraseña" name="userPassword" />
+                <input
+                    id="password"
+                    type="password"
+                    placeholder="contraseña"
+                    formControlName="password"
+                    autocomplete="current-password"
+                />
             </label>
 
-            <button form="login" (click)="onLogin()" type="button">Ingresar</button>
+            <button form="login" type="submit" [disabled]="isSubmitting()">
+                @if (isSubmitting()) {
+                    Ingresando...
+                } @else {
+                    Ingresar
+                }
+            </button>
         </form>
     </section>
 </article>

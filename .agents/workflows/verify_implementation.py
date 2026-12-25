@@ -45,7 +45,7 @@ verifiers = [
         "prompt": (
             f"Backend Verifier — Auditoría SOLO-LECTURA de api-tamanaco/.\n"
             f"NO modifiques ningún archivo.\n"
-            f"1. Lee api-tamanaco/AGENTS.md, docs/specs/DESIGN-BLOCK-1-players-backend.md y ejecuta `git diff {base_branch}..HEAD -- api-tamanaco/` (en 1-2 llamadas).\n"
+            f"1. Lee api-tamanaco/AGENTS.md, {design_path} y ejecuta `git diff {base_branch}..HEAD -- api-tamanaco/` (en 1-2 llamadas).\n"
             f"2. Ejecuta en api-tamanaco/: `node ./node_modules/@nestjs/cli/bin/nest.js build` y luego "
             f"`node .agents/scripts/verify-schema-sync.js` desde la raíz.\n"
             f"3. Audita: separación controller -> service -> repository -> entity, DTOs validados, "
@@ -59,7 +59,7 @@ verifiers = [
         "prompt": (
             f"Frontend Verifier — Auditoría SOLO-LECTURA de front-tamanaco/.\n"
             f"NO modifiques ningún archivo.\n"
-            f"1. Lee front-tamanaco/AGENTS.md, docs/specs/DESIGN-BLOCK-2-players-frontend.md y ejecuta `git diff {base_branch}..HEAD -- front-tamanaco/` (en 1-2 llamadas).\n"
+            f"1. Lee front-tamanaco/AGENTS.md, {design_path} y ejecuta `git diff {base_branch}..HEAD -- front-tamanaco/` (en 1-2 llamadas).\n"
             f"2. Ejecuta en front-tamanaco/: `node ./node_modules/typescript/bin/tsc -p tsconfig.app.json --noEmit`.\n"
             f"3. Audita: alineación modelos TS <-> DTOs backend, standalone + signals, ausencia de imports de servidor "
             f"en código cliente, validaciones de formularios y cumplimiento de diseño UI.\n"

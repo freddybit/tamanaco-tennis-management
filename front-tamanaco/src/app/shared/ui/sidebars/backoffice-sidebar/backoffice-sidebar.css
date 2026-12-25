@@ -116,8 +116,27 @@
   rotate: 180deg;
 }
 
-#sidebar .sub-menu a {
+#sidebar .sub-menu a,
+#sidebar .sub-menu .logout-btn {
   padding-left: 2em;
+}
+
+#sidebar .logout-btn {
+  width: 100%;
+  border-radius: 0.5rem;
+  padding: 0.85em;
+  text-align: left;
+  background: none;
+  border: none;
+  font: inherit;
+  color: var(--deep-color);
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+#sidebar .logout-btn:hover {
+  background-color: var(--background-color);
 }
 
 #toggle-btn {

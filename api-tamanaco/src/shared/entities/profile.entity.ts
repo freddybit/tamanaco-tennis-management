@@ -15,7 +15,7 @@ export class Profile {
     @Column({ name: 'profilecreationdate', type: 'timestamp' })
     profileCreationDate!: Date;
 
-    @Column({ name: 'email_emailkey', type: 'int' })
+    @Column({ name: 'email_emailkey', type: 'int', unique: true })
     email_emailKey!: number;
 
     @Column({ name: 'player_profilekey', type: 'int', nullable: true, unique: true })

@@ -21,6 +21,66 @@
 
 ---
 
+## 2026-12-25 — [SPEC-013..015] Implementación, Verificación Paralela y SQA en Verde (RBAC Básico — Módulo Cuentas)
+- **Equipo / Fase**: Equipo 3 (Implementación + Verificadores solo-lectura) + Equipo 4 (SQA Estático y Dinámico)
+- **Rama / PR**: `feature/SPEC-013-015-rbac-basic` (commits trazados por spec: `SPEC-013`, `SPEC-014`, `SPEC-015` + endurecimiento de verificadores y corrección SQA)
+- **Spec / Diseño**: `docs/specs/SPEC-013-.../{spec,design}.md`, `docs/specs/SPEC-014-.../{spec,design}.md`, `docs/specs/SPEC-015-.../{spec,design}.md`, `docs/adr/0001-rbac-jwt-architecture.md`
+- **Cambios realizados**:
+  - **BD (`sql/` & Infra)**:
+    - `sql/create.sql`: agregados 3 constraints `UNIQUE` (`Profile_Email_UQ`, `Role_Name_UQ`, `Permission_Slug_UQ`) alineados 1:1 en TypeORM (`profile.entity.ts`, `role.entity.ts`, `permission.entity.ts`).
+    - `sql/insert-rbac.sql`: semilla idempotente (`ON CONFLICT DO NOTHING`) con **3 roles iniciales** (`ADMIN`, `STAFF`, `PLAYER`), **24 permisos** por módulo y asignaciones `RolePermission` (24 para `ADMIN`, 15 para `STAFF`, 1 `players:read_self` para `PLAYER`).
+    - `.agents/scripts/init-test-db.js`: actualizado para ejecutar `sql/insert-rbac.sql`; `.agents/workflows/verify_implementation.py`: parametrizado para leer `{design_path}` en los 3 verificadores.
+  - **Backend (`api-tamanaco/`)**:
+    - `SPEC-013` (`485a95d`): nuevo `AuthModule` con `bcryptjs`, `@nestjs/jwt` (`8h` configurable vía `JWT_EXPIRES_IN`, `JWT_SECRET` obligatorio), `AuthBootstrapService` idempotente leyendo `ADMIN_EMAIL`/`ADMIN_PASSWORD` desde `.env`, `POST /auth/login` (correo electrónico o cédula `IdentityDocument.docNumber`) y `GET /auth/me`; `AppModule` con SSL condicional por hostname (`localhost`/`127.0.0.1`); `api-tamanaco/.env.example`.
+    - `SPEC-014` (`40d042c`, `944a155`, `b8342ef`): `JwtAuthGuard` y `PermissionsGuard` registrados globalmente (`APP_GUARD`), decoradores `@Public()`, `@RequirePermissions()`, `@RequireAnyPermission()` y `@CurrentUser()`; matriz de permisos aplicada a los **8 controladores existentes** (`players`, `payments`, `products`, `tournaments`, `tennis-categories`, `ranking`, `clubs`, `place`) con regla de autoservicio `players:read_self` en `GET /players/:id`; y `AccountsController`/`AccountsService` (`GET /accounts/profiles`, `GET /accounts/roles`, `POST /accounts/profiles` en modo Admin/Staff sin `Player` o activación de `Player` existente, `PUT /accounts/profiles/:id/roles` con protección anti-lockout).
+    - Pruebas backend: `auth.service.spec.ts`, `auth-bootstrap.service.spec.ts`, `jwt-auth.guard.spec.ts`, `permissions.guard.spec.ts`, `accounts.service.spec.ts`, actualización de `players.controller.spec.ts`, actualización de `test/players.e2e-spec.ts` y nueva suite `test/auth-rbac.e2e-spec.ts`.
+  - **Frontend (`front-tamanaco/`)**:
+    - `SPEC-015` (`5db8bd2`, `944a155`, `b8342ef`): `auth.model.ts`, `AuthService` con Signals y persistencia `localStorage` SSR-safe (`isPlatformBrowser`), `authInterceptor` funcional (match estricto de origen API, header `Bearer` y manejo `401` preservando `returnUrl`), guards `authGuard`/`authChildGuard`/`guestGuard`/`permissionGuard` protegiendo `/auth/login` y `/backoffice/**`, `Login` reactivo (**Correo o Cédula** + **Contraseña**, sanitización de `returnUrl`, bloqueo a `PLAYER`), `BackofficeSidebar` dinámico con nombre/rol real, logout funcional y visibilidad por permisos.
+    - Pruebas frontend Vitest: `auth.service.spec.ts`, `auth.interceptor.spec.ts`, `auth.guard.spec.ts`, `login.spec.ts`, `backoffice-sidebar.spec.ts`.
+  - **Notion**: las 3 fichas (`SPEC-013`, `SPEC-014`, `SPEC-015`) movidas a `Listo para Despliegue`.
+- **Decisiones tomadas**: ADR-0001 aceptado (`bcryptjs` + `@nestjs/jwt` + `APP_GUARD` con revalidación en BD + `localStorage` SSR-safe); snapshot de cambios locales previos de `payments`/`finances` preservado en commit aislado `0512a5b` antes de los commits RBAC.
+- **Verificación y SQA**:
+  - **Verificadores Paralelos Solo-Lectura**: **Ronda 1: `PASS` global (`DB: PASS`, `Backend: PASS`, `Frontend: PASS`, `0` bloqueantes)** + endurecimiento aplicado sobre warnings no bloqueantes.
+  - **SQA Estático + Dinámico**: Ronda 1 detectó 1 defecto en `accounts.service.ts:297` (línea sobrante de `hashPassword` en `updateProfileRoles`) → corregido (`b8342ef`) → **Ronda 2: `PASS` global (`Static: PASS`, `Dynamic: PASS`, `nest build`: 0, `verify-schema-sync`: 38/38 y 51/51, `tsc --noEmit`: 0, `ng build --configuration development`: 0 con 3 rutas prerenderizadas, Backend Jest `8/8` suites `45/45` tests, Frontend Vitest Auth `5/5` suites `19/19` tests)**.
+- **Pendientes / Bloqueos**: Docker Desktop apagado en host local (las suites E2E `test/auth-rbac.e2e-spec.ts` y `test/players.e2e-spec.ts` están listas para correr en CI o al levantar `docker-compose.test.yml`). Para activar en entorno dev (Neon): aplicar los 3 constraints `UNIQUE` y `sql/insert-rbac.sql`, y definir `JWT_SECRET`, `ADMIN_EMAIL` y `ADMIN_PASSWORD` en `api-tamanaco/.env`.
+
+---
+
+## 2026-12-25 — [DESIGN-013..015] Diseño Técnico y ADR-0001 de RBAC Básico (Pendiente Gate 2)
+- **Equipo / Fase**: Equipo 2 — Diseño y Arquitectura (`team-2-design`)
+- **Rama / PR**: `dev` (documentación de diseño antes de Gate 2)
+- **Spec / Diseño**: `docs/specs/SPEC-013-.../design.md`, `docs/specs/SPEC-014-.../design.md`, `docs/specs/SPEC-015-.../design.md`, `docs/adr/0001-rbac-jwt-architecture.md`
+- **Cambios realizados**:
+  - **ADR-0001**: documentada la arquitectura JWT Bearer (`8h`) + `bcryptjs` + `APP_GUARD` *secure-by-default* con revalidación en BD + `sql/insert-rbac.sql` + bootstrap Admin desde `.env` + Angular 21 Signals SSR-safe.
+  - **Diseño `SPEC-013`**: 3 constraints `UNIQUE` en `sql/create.sql` (`Profile.Email_EmailKey`, `Role.roleName`, `Permission.slug`), semilla idempotente `sql/insert-rbac.sql` (3 roles: `ADMIN`, `STAFF`, `PLAYER` + 24 permisos), actualización de `init-test-db.js` y `AppModule` SSL condicional para `localhost`, `AuthModule` con `POST /auth/login` (correo o cédula) y `GET /auth/me`.
+  - **Diseño `SPEC-014`**: `JwtAuthGuard`, `PermissionsGuard`, `@Public()`, `@RequirePermissions()`, `@RequireAnyPermission()`, `@CurrentUser()`, matriz completa de permisos aplicada a los 8 controladores existentes + API `AccountsController` (`GET /accounts/profiles`, `GET /accounts/roles`, `POST /accounts/profiles` en modo Admin/Staff sin `Player` o activación de `Player`, `PUT /accounts/profiles/:id/roles` con protección anti-lockout).
+  - **Diseño `SPEC-015`**: `AuthService` con Signals y `localStorage` SSR-safe, `authInterceptor`, `authGuard`/`guestGuard`/`permissionGuard`, `Login` reactivo (Correo o Cédula) con sanitización de `returnUrl` y bloqueo a `PLAYER`, y `BackofficeSidebar` dinámico con logout real y visibilidad por permisos.
+  - **Notion**: las 3 fichas actualizadas a estado `Pendiente Gate 2`.
+- **Decisiones tomadas**: ejecutar en 1 rama feature (`feature/SPEC-013-015-rbac-basic`) con commits convencionales trazables por spec (`SPEC-013` → `SPEC-014` → `SPEC-015`), seguido de Verificadores paralelos y SQA.
+- **Verificación y SQA**: contratos verificados contra los 8 controladores actuales de `api-tamanaco`, `verify-schema-sync.js`, `app.routes.ts` y `backoffice-sidebar`.
+- **Pendientes / Bloqueos**: **Esperando aprobación humana de Gate 2** antes de iniciar Equipo 3 (Implementación).
+
+---
+
+## 2026-12-25 — [SPEC-013..015] Análisis de Requisitos de RBAC Básico (Módulo Cuentas — Pendiente Gate 1)
+- **Equipo / Fase**: Equipo 1 — Análisis de Requisitos (`team-1-requirements`)
+- **Rama / PR**: `dev` (documentación de specs antes de Gate 1)
+- **Spec / Diseño**: `docs/specs/SPEC-013-rbac-schema-seeds-and-auth-backend/spec.md`, `docs/specs/SPEC-014-rbac-guards-permissions-and-accounts-api/spec.md`, `docs/specs/SPEC-015-frontend-auth-session-interceptor-and-guards/spec.md`
+- **Cambios realizados**:
+  - **Notion**: creadas 3 fichas (`SPEC-013`, `SPEC-014`, `SPEC-015`) en *Requisitos y Prototipos por Módulo* (`Módulo: Cuentas`, `Prioridad: Alta`, `Estado: Pendiente Gate 1`).
+  - **Git (`docs/specs/`)**: redactados los 3 contratos espejo `spec.md` con reglas de negocio, matriz de roles/permisos, vinculación `Profile ↔ Player` / Admin sin `Player` y criterios *Given / When / Then*.
+- **Decisiones tomadas** (confirmadas con Product Owner):
+  - Login por **correo electrónico** (`Email.address`) o **cédula** (`IdentityDocument.docNumber` para jugadores con `Profile` vinculado).
+  - **3 roles iniciales**: `ADMIN` (acceso total + `backoffice:access`), `STAFF` (`backoffice:access`, CRUD operativo en jugadores/torneos/partidos y solo lectura en pagos/categorías, sin gestión de cuentas) y `PLAYER` (solo su propia información vía `players:read_self` y `GET /auth/me`, sin acceso al backoffice), sobre catálogo extensible de 24 permisos por módulo.
+  - **JWT Access Token** (`Authorization: Bearer`, expiración `8h` configurable) almacenado en `localStorage` (SSR-safe), sin refresh token en esta fase.
+  - Semilla SQL idempotente `sql/insert-rbac.sql` + **Bootstrap idempotente en NestJS** leyendo `ADMIN_EMAIL` / `ADMIN_PASSWORD` desde `.env` (sin secretos en Git).
+  - Agregar 3 restricciones `UNIQUE` en `sql/create.sql`: `Profile(Email_EmailKey)`, `Role(roleName)` y `Permission(slug)`.
+  - API de gestión de cuentas (`POST /accounts/profiles`, `GET /accounts/profiles`, `GET /accounts/roles`, `PUT /accounts/profiles/:id/roles`) incluida en Backend; pantalla CRUD de cuentas en Frontend diferida a una iteración posterior.
+- **Verificación y SQA**: 3/3 fichas creadas en Notion y 3/3 contratos `spec.md` sincronizados bidireccionalmente.
+- **Pendientes / Bloqueos**: **Esperando aprobación humana de Gate 1** sobre `SPEC-013`, `SPEC-014` y `SPEC-015` antes de pasar a Equipo 2 (Diseño).
+
+---
+
 ## 2026-12-25 — [SPEC-001..012] Implementación, Verificación Paralela y SQA en Verde (Módulo Jugadores — 2 Bloques)
 - **Equipo / Fase**: Equipo 3 (Implementación + Verificadores solo-lectura) + Equipo 4 (SQA Estático y Dinámico)
 - **Rama / PR**: `fix/SPEC-001-012-players-fixes` (17 commits trazados, 1 por cada `SPEC-XXX` + dependencias `SYNC-001` + correcciones de Verificadores y SQA)

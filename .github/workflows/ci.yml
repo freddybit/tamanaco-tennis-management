@@ -57,7 +57,17 @@ jobs:
         working-directory: api-tamanaco
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5433/tamanaco_test
+          JWT_SECRET: ci-test-jwt-secret
         run: npm test -- --passWithNoTests
+
+      - name: Run backend API E2E tests (RBAC & Players)
+        working-directory: api-tamanaco
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5433/tamanaco_test
+          JWT_SECRET: ci-test-jwt-secret
+          ADMIN_EMAIL: ci.admin@tamanaco.test
+          ADMIN_PASSWORD: CiAdminPassword123!
+        run: npm run test:e2e -- test/auth-rbac.e2e-spec.ts test/players.e2e-spec.ts
 
   frontend-check:
     name: Frontend Type-Check (Angular 21)
@@ -81,3 +91,13 @@ jobs:
       - name: Type-check Angular app
         working-directory: front-tamanaco
         run: npx tsc -p tsconfig.app.json --noEmit
+
+      - name: Run Frontend Auth/RBAC unit tests
+        working-directory: front-tamanaco
+        run: >-
+          npx ng test --watch=false
+          --include=src/app/features/auth/pages/login/login.spec.ts
+          --include=src/app/features/auth/services/auth.service.spec.ts
+          --include=src/app/core/interceptors/auth.interceptor.spec.ts
+          --include=src/app/core/guards/auth.guard.spec.ts
+          --include=src/app/shared/ui/sidebars/backoffice-sidebar/backoffice-sidebar.spec.ts

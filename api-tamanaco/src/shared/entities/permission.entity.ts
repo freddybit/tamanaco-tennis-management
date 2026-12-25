@@ -10,7 +10,7 @@ export class Permission {
     @Column({ name: 'module', type: 'text' })
     module!: string;
 
-    @Column({ name: 'slug', type: 'text' })
+    @Column({ name: 'slug', type: 'text', unique: true })
     slug!: string;
 
     @Column({ name: 'description', type: 'text', nullable: true })

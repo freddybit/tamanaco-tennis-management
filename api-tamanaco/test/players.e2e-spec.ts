@@ -8,12 +8,17 @@ import { AppModule } from '../src/app.module';
  * Suite E2E completa de Players contra PostgreSQL aislado (DATABASE_URL_TEST / docker-compose.test.yml).
  * Ejecutar previo: node .agents/scripts/init-test-db.js
  */
-describe('Players API (e2e - SPEC-001 to SPEC-006)', () => {
+describe('Players API (e2e - SPEC-001 to SPEC-006 + SPEC-014 RBAC)', () => {
   let app: INestApplication<App>;
+  let adminToken: string;
   let createdPlayerId: number | null = null;
   const uniqueEmail = `e2e.player.${Date.now()}@tamanaco.test`;
 
   beforeAll(async () => {
+    process.env.JWT_SECRET = process.env.JWT_SECRET || 'e2e-test-jwt-secret-key';
+    process.env.ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'e2e.admin@tamanaco.test';
+    process.env.ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'AdminE2ePass123!';
+
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
@@ -27,18 +32,35 @@ describe('Players API (e2e - SPEC-001 to SPEC-006)', () => {
       }),
     );
     await app.init();
+
+    const loginRes = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({
+        identifier: process.env.ADMIN_EMAIL,
+        password: process.env.ADMIN_PASSWORD,
+      })
+      .expect(200);
+
+    adminToken = loginRes.body.accessToken as string;
   });
 
   afterAll(async () => {
-    if (createdPlayerId) {
-      await request(app.getHttpServer()).delete(`/players/${createdPlayerId}`);
+    if (createdPlayerId && adminToken) {
+      await request(app.getHttpServer())
+        .delete(`/players/${createdPlayerId}`)
+        .set('Authorization', `Bearer ${adminToken}`);
     }
     await app.close();
+  });
+
+  it('SPEC-014: rejects unauthenticated GET /players with 401', async () => {
+    await request(app.getHttpServer()).get('/players').expect(401);
   });
 
   it('SPEC-003: POST /players returns 400 on invalid DTO before touching DB', async () => {
     await request(app.getHttpServer())
       .post('/players')
+      .set('Authorization', `Bearer ${adminToken}`)
       .send({
         firstName: '',
         sex: 'M',
@@ -51,6 +73,7 @@ describe('Players API (e2e - SPEC-001 to SPEC-006)', () => {
   it('SPEC-001 & SPEC-002: POST /players creates player with Account and initial PlayerStatus', async () => {
     const res = await request(app.getHttpServer())
       .post('/players')
+      .set('Authorization', `Bearer ${adminToken}`)
       .send({
         firstName: 'Carlos',
         firstLastname: 'Prueba',
@@ -69,6 +92,7 @@ describe('Players API (e2e - SPEC-001 to SPEC-006)', () => {
   it('SPEC-003: POST /players returns 409 Conflict on duplicate email', async () => {
     await request(app.getHttpServer())
       .post('/players')
+      .set('Authorization', `Bearer ${adminToken}`)
       .send({
         firstName: 'Duplicado',
         firstLastname: 'Email',
@@ -82,6 +106,7 @@ describe('Players API (e2e - SPEC-001 to SPEC-006)', () => {
   it('SPEC-006: GET /players/details and GET /players/:id include account and playerStatus', async () => {
     const listRes = await request(app.getHttpServer())
       .get('/players/details')
+      .set('Authorization', `Bearer ${adminToken}`)
       .expect(200);
     const match = (listRes.body as Array<Record<string, unknown>>).find(
       (p) => p.profileKey === createdPlayerId,
@@ -92,6 +117,7 @@ describe('Players API (e2e - SPEC-001 to SPEC-006)', () => {
 
     const detailRes = await request(app.getHttpServer())
       .get(`/players/${createdPlayerId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
       .expect(200);
     expect(detailRes.body.account).toBeDefined();
     expect(detailRes.body.playerStatus?.[0]?.status?.statusName).toBe('Al día');
@@ -100,6 +126,7 @@ describe('Players API (e2e - SPEC-001 to SPEC-006)', () => {
   it('SPEC-004: PATCH /players/:id updates sex and returns updated player', async () => {
     const res = await request(app.getHttpServer())
       .patch(`/players/${createdPlayerId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
       .send({ sex: 'F' })
       .expect(200);
 
@@ -109,10 +136,12 @@ describe('Players API (e2e - SPEC-001 to SPEC-006)', () => {
   it('SPEC-005: DELETE /players/:id deletes player and returns 404 on second delete', async () => {
     await request(app.getHttpServer())
       .delete(`/players/${createdPlayerId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
       .expect(200);
 
     await request(app.getHttpServer())
       .delete(`/players/${createdPlayerId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
       .expect(404);
 
     createdPlayerId = null;
