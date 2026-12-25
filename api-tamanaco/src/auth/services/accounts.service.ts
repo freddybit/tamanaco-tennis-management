@@ -294,8 +294,6 @@ export class AccountsService {
       }
     }
 
-    const hashPassword = await this.authService.hashPassword(dto.password);
-
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();

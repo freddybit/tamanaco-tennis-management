@@ -49,7 +49,7 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException('Token inválido o expirado');
     }
 
-    if (!payload?.sub || typeof payload.sub !== 'number') {
+    if (!Number.isInteger(payload?.sub) || payload.sub <= 0) {
       throw new UnauthorizedException('Token inválido');
     }
 

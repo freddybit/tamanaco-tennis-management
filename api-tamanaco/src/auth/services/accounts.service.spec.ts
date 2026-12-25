@@ -237,4 +237,38 @@ describe('AccountsService (SPEC-014)', () => {
     ).rejects.toThrow(BadRequestException);
     expect(dataSource.createQueryRunner).not.toHaveBeenCalled();
   });
+
+  it('replaces profile roles transactionally on updateProfileRoles() happy path', async () => {
+    authRepository.findProfileById
+      .mockResolvedValueOnce({
+        profileKey: 2,
+        profileRoles: [{ role: { roleName: 'PLAYER' } }],
+      } as unknown as Profile)
+      .mockResolvedValueOnce({
+        profileKey: 2,
+        profileCreationDate: new Date(),
+        player_profileKey: null,
+        email: { emailKey: 20, address: 'staff@tamanaco.com' },
+        player: null,
+        profileRoles: [{ role: { roleName: 'STAFF' } }],
+      } as unknown as Profile);
+    authRepository.findRolesByNames.mockResolvedValue([
+      { roleKey: 2, roleName: 'STAFF' } as never,
+    ]);
+
+    const profileRoleRepo = {
+      delete: jest.fn().mockResolvedValue({ affected: 1 }),
+      create: jest.fn((v) => v),
+      save: jest.fn().mockResolvedValue({ profileRoleKey: 10 }),
+    };
+    const qr = makeQueryRunner(new Map<unknown, Record<string, jest.Mock>>([[ProfileRole, profileRoleRepo]]));
+    dataSource.createQueryRunner.mockReturnValue(qr);
+
+    const updated = await service.updateProfileRoles(2, { roleNames: ['staff'] });
+
+    expect(profileRoleRepo.delete).toHaveBeenCalledWith({ profile_profileKey: 2 });
+    expect(profileRoleRepo.save).toHaveBeenCalledWith({ profile_profileKey: 2, role_roleKey: 2 });
+    expect(qr.commitTransaction).toHaveBeenCalledTimes(1);
+    expect(updated.roles).toEqual(['STAFF']);
+  });
 });

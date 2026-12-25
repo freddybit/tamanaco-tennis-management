@@ -32,7 +32,11 @@ export class Login {
 
   private getSafeReturnUrl(): string {
     const raw = this.route.snapshot.queryParamMap.get('returnUrl')?.trim() ?? '';
-    if ((raw === '/backoffice' || raw.startsWith('/backoffice/')) && !raw.includes('//')) {
+    if (
+      (raw === '/backoffice' || raw.startsWith('/backoffice/')) &&
+      !raw.includes('//') &&
+      !raw.includes('\\')
+    ) {
       return raw;
     }
     return '/backoffice/players';
