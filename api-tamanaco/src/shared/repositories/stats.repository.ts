@@ -25,7 +25,8 @@ export class StatsRepository {
         return await this.typeOrmRepository.findOne({
             where: { statsKey },
             relations: {
-                player: true
+                player: true,
+                participation: true
             }
         });
     }
@@ -48,7 +49,8 @@ export class StatsRepository {
                 gamesWon: updateStats.gamesWon,
                 gamesLost: updateStats.gamesLost,
                 averageGamesWon: updateStats.averageGamesWon,
-                player_profileKey: updateStats.player_profileKey
+                player_profileKey: updateStats.player_profileKey,
+                participation_parKey: updateStats.participation_parKey
             }
         );
     }

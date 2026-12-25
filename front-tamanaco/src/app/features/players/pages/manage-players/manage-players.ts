@@ -1,9 +1,8 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { PlayersTable } from '../../components/players-table/players-table';
 import { PlayersService } from '../../services/players.service';
-import { Player } from '../../../../shared/models/player.model';
-import { Router } from 'express';
+import { Player, PlayerTable } from '../../../../shared/models/player.model';
 
 @Component({
   selector: 'app-manage-players',
@@ -17,9 +16,21 @@ export class ManagePlayers implements OnInit {
 
   readonly players = signal<Player[]>([]);
   readonly isLoading = signal<boolean>(true);
+  readonly errorMessage = signal<string | null>(null);
 
-  public playersCount: number = 0;
-  public clubsCount: number = 0;
+  readonly playersCount = computed(() => this.players().length);
+  readonly clubsCount = computed(() => {
+    const uniqueClubIds = new Set<number>();
+    for (const player of this.players()) {
+      for (const pc of player.playerClubs ?? []) {
+        const clubId = pc.Club_clubKey ?? pc.club?.clubKey;
+        if (clubId !== undefined && clubId !== null) {
+          uniqueClubIds.add(clubId);
+        }
+      }
+    }
+    return uniqueClubIds.size;
+  });
 
   ngOnInit(): void {
     this.fetchPlayers();
@@ -27,21 +38,39 @@ export class ManagePlayers implements OnInit {
 
   fetchPlayers(): void {
     this.isLoading.set(true);
+    this.errorMessage.set(null);
     this.playersService.findAllWithRelations().subscribe({
       next: (players) => {
-        this.players.set(players as unknown as Player[]);
-        this.playersCount = players.length;
-        this.clubsCount = players.reduce(
-          (count, player) => count + (player.clubs ? player.clubs.length : 0),
-          0,
-        );
+        this.players.set(players);
         this.isLoading.set(false);
       },
-      error: (err: Error) => {
+      error: (err) => {
         console.error('Error fetching players:', err);
+        this.errorMessage.set(
+          err?.error?.message || 'No se pudieron cargar los jugadores. Intenta nuevamente.',
+        );
         this.isLoading.set(false);
       },
     });
   }
 
+  handleDeletePlayer(player: PlayerTable): void {
+    const fullName = `${player.firstName} ${player.firstLastname}`.trim();
+    if (typeof window !== 'undefined' && !window.confirm(`¿Seguro que deseas eliminar a ${fullName}?`)) {
+      return;
+    }
+
+    this.errorMessage.set(null);
+    this.playersService.delete(player.profileKey).subscribe({
+      next: () => {
+        this.players.update((list) => list.filter((p) => p.profileKey !== player.profileKey));
+      },
+      error: (err) => {
+        console.error('Error eliminando jugador:', err);
+        this.errorMessage.set(
+          err?.error?.message || `No se pudo eliminar al jugador ${fullName}.`,
+        );
+      },
+    });
+  }
 }

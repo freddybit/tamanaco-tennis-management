@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, output, signal } from '@angular/core';
+import { Component, effect, inject, input, OnInit, output, signal } from '@angular/core';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
   SelectOption,
@@ -6,7 +6,7 @@ import {
 } from '../../../../shared/ui/molecules/select-field/select-field';
 import { FormField } from '../../../../shared/ui/molecules/form-field/form-field';
 import { ImageUploadField } from '../../../../shared/ui/molecules/image-upload-field/image-upload-field';
-import { CreatePlayerPayload } from '../../../../shared/models/player.model';
+import { CreatePlayerPayload, Player } from '../../../../shared/models/player.model';
 import { PlacesService } from '../../../../shared/services/place.service';
 import { TennisCategoriesService } from '../../../../shared/services/tennis-category.service';
 import { ClubService } from '../../../../shared/services/club.service';
@@ -29,6 +29,8 @@ export class PlayerCreateForm implements OnInit {
   readonly rankingOptions = signal<SelectOption[]>([]);
   readonly categoryOptions = signal<SelectOption[]>([]);
 
+  readonly initialPlayer = input<Player | null>(null);
+  readonly submitLabel = input<string>('Guardar Jugador');
   readonly formSubmit = output<CreatePlayerPayload>();
   readonly formCancel = output<void>();
 
@@ -74,14 +76,9 @@ export class PlayerCreateForm implements OnInit {
 
     emails: new FormArray([
       new FormGroup({
-        username: new FormControl('', {
+        address: new FormControl('', {
           nonNullable: true,
-          validators: [Validators.required],
-        }),
-        atSymbol: new FormControl('@', { nonNullable: true }),
-        domainName: new FormControl('gmail.com', {
-          nonNullable: true,
-          validators: [Validators.required],
+          validators: [Validators.required, Validators.email],
         }),
       }),
     ]),
@@ -95,14 +92,17 @@ export class PlayerCreateForm implements OnInit {
 
     phones: new FormArray([
       new FormGroup({
-        areaCode: new FormControl('+58', { nonNullable: true }),
+        areaCode: new FormControl('+58', {
+          nonNullable: true,
+          validators: [Validators.required, Validators.maxLength(10)],
+        }),
         operatorCode: new FormControl('414', {
           nonNullable: true,
-          validators: [Validators.required],
+          validators: [Validators.required, Validators.maxLength(10)],
         }),
         phoneNumber: new FormControl('', {
           nonNullable: true,
-          validators: [Validators.required],
+          validators: [Validators.required, Validators.maxLength(20)],
         }),
       }),
     ]),
@@ -123,9 +123,123 @@ export class PlayerCreateForm implements OnInit {
     ]),
   });
 
+  constructor() {
+    effect(() => {
+      const player = this.initialPlayer();
+      if (player) {
+        this.patchFormFromPlayer(player);
+      }
+    });
+  }
+
   ngOnInit(): void {
     this.loadInitialCatalogs();
     this.setupCascadeListeners();
+  }
+
+  private patchFormFromPlayer(player: Player): void {
+    const birthdayStr = player.birthday ? String(player.birthday).slice(0, 10) : null;
+    const cityPlace = player.place;
+    const statePlace = cityPlace?.place;
+    const countryPlace = statePlace?.place;
+
+    const countryId = countryPlace?.placeKey ?? (statePlace?.place_placeKey ?? 1);
+    const stateId = statePlace?.placeKey ?? (cityPlace?.place_placeKey ?? null);
+    const cityId = player.place_placeKey ?? null;
+
+    if (countryId) {
+      this.loadStates(Number(countryId));
+    }
+    if (stateId) {
+      this.placesService.getOptionsByParent(Number(stateId)).subscribe({
+        next: (cities) => this.cityOptions.set(cities),
+        error: (err) => console.error('Error cargando ciudades:', err),
+      });
+    }
+
+    const firstCategoryRel = player.playerTennisCategories?.[0];
+    const rankingId =
+      firstCategoryRel?.tennisCategory?.ranking?.rankingKey ??
+      firstCategoryRel?.tennisCategory?.ranking_rankingKey ??
+      null;
+    const categoryId = firstCategoryRel?.tennisCategory_catKey ?? null;
+
+    if (rankingId) {
+      this.tennisCategoriesService.getCategoryOptions(Number(rankingId)).subscribe({
+        next: (categories) => this.categoryOptions.set(categories),
+        error: (err) => console.error('Error cargando categorías:', err),
+      });
+    }
+
+    this.form.patchValue(
+      {
+        firstName: player.firstName,
+        secondName: player.secondName ?? null,
+        firstLastname: player.firstLastname,
+        secondLastname: player.secondLastname ?? null,
+        birthday: birthdayStr,
+        sex: player.sex,
+        countryKey: countryId,
+        stateKey: stateId,
+        place_placeKey: cityId,
+        rankingKey: rankingId,
+        tennisCategory_catKey: categoryId,
+        photoOne: player.photoOne ?? null,
+        photoTwo: player.photoTwo ?? null,
+        identityDocuments: {
+          type: player.identityDocument?.type ?? 'V',
+          docNumber: player.identityDocument?.docNumber ?? '',
+        },
+      },
+      { emitEvent: false },
+    );
+
+    if (player.emails && player.emails.length > 0) {
+      this.emails.clear();
+      for (const email of player.emails) {
+        this.emails.push(
+          new FormGroup({
+            address: new FormControl(email.address, {
+              nonNullable: true,
+              validators: [Validators.required, Validators.email],
+            }),
+          }),
+        );
+      }
+    }
+
+    if (player.phones && player.phones.length > 0) {
+      this.phones.clear();
+      for (const phone of player.phones) {
+        this.phones.push(
+          new FormGroup({
+            areaCode: new FormControl(phone.areaCode, {
+              nonNullable: true,
+              validators: [Validators.required, Validators.maxLength(10)],
+            }),
+            operatorCode: new FormControl(phone.operatorCode, {
+              nonNullable: true,
+              validators: [Validators.required, Validators.maxLength(10)],
+            }),
+            phoneNumber: new FormControl(phone.phoneNumber, {
+              nonNullable: true,
+              validators: [Validators.required, Validators.maxLength(20)],
+            }),
+          }),
+        );
+      }
+    }
+
+    if (player.playerClubs && player.playerClubs.length > 0) {
+      this.clubs.clear();
+      for (const pc of player.playerClubs) {
+        this.clubs.push(
+          new FormControl<number | null>(pc.Club_clubKey ?? pc.club?.clubKey ?? null, {
+            validators: [Validators.required],
+          }),
+        );
+      }
+    }
   }
 
   private loadInitialCatalogs(): void {
@@ -227,13 +341,9 @@ export class PlayerCreateForm implements OnInit {
   addEmail(): void {
     this.emails.push(
       new FormGroup({
-        username: new FormControl('', {
+        address: new FormControl('', {
           nonNullable: true,
-          validators: [Validators.required],
-        }),
-        domainName: new FormControl('gmail.com', {
-          nonNullable: true,
-          validators: [Validators.required],
+          validators: [Validators.required, Validators.email],
         }),
       }),
     );
@@ -248,14 +358,17 @@ export class PlayerCreateForm implements OnInit {
   addPhone(): void {
     this.phones.push(
       new FormGroup({
-        areaCode: new FormControl('+58', { nonNullable: true }),
+        areaCode: new FormControl('+58', {
+          nonNullable: true,
+          validators: [Validators.required, Validators.maxLength(10)],
+        }),
         operatorCode: new FormControl('412', {
           nonNullable: true,
-          validators: [Validators.required],
+          validators: [Validators.required, Validators.maxLength(10)],
         }),
         phoneNumber: new FormControl('', {
           nonNullable: true,
-          validators: [Validators.required],
+          validators: [Validators.required, Validators.maxLength(20)],
         }),
       }),
     );
@@ -328,7 +441,7 @@ export class PlayerCreateForm implements OnInit {
       secondLastname: formValue.secondLastname,
       birthday: formValue.birthday ? (formValue.birthday as unknown as Date) : null,
       sex: formValue.sex,
-      place_placeKey: formValue.place_placeKey,
+      place_placeKey: Number(formValue.place_placeKey),
       photoOne: formValue.photoOne,
       photoTwo: formValue.photoTwo,
       identityDocuments: formValue.identityDocuments,

@@ -4,14 +4,14 @@ import { PlayerStatus } from "./player-status.entity";
 @Entity('status')
 export class Status {
 
-    @PrimaryGeneratedColumn({ name: 'statuskey', type: 'int'})
+    @PrimaryGeneratedColumn({ name: 'statuskey', type: 'int' })
     statusKey!: number;
 
-    @Column({ name: 'statusname', type: 'varchar'})
+    @Column({ name: 'statusname', type: 'varchar', length: 50 })
     statusName!: string;
 
-    @Column({ name: 'statusdescription', type: 'text'})
-    statusDescription!: string;
+    @Column({ name: 'statusdescription', type: 'text', nullable: true })
+    statusDescription!: string | null;
 
     @OneToMany(() => PlayerStatus, (playerStatus) => playerStatus.status)
     playerStatus!: PlayerStatus[];

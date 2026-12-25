@@ -18,7 +18,7 @@ export class PhoneService {
             areaCode: phone.areaCode,
             operatorCode: phone.operatorCode,
             phoneNumber: phone.phoneNumber,
-            Player_profileKey: phone.Player_profileKey
+            Player_profileKey: phone.Player_profileKey!
         });
         return this.phoneRepository.create(newPhone);
     }
@@ -28,7 +28,7 @@ export class PhoneService {
             areaCode: phone.areaCode,
             operatorCode: phone.operatorCode,
             phoneNumber: phone.phoneNumber,
-            Player_profileKey: phone.Player_profileKey
+            Player_profileKey: phone.Player_profileKey!
         });
         return await queryRunner.manager.save(Phone, newPhone);
     }

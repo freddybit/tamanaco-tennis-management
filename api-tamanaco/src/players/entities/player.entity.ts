@@ -10,46 +10,55 @@ import { Stats } from "../../shared/entities/stats.entity";
 import { Participation } from "../../tournaments/entities/participation.entity";
 import { PlayerTennisCategory } from "../../tennis-categories/entities/player-tennis-category.entity";
 import { PlayerStatus } from "../../shared/entities/player-status.entity";
+import { Account } from "../../payments/entities/account.entity";
+import { Profile } from "../../shared/entities/profile.entity";
+import { PlayerMatch } from "../../tournaments/entities/player-match.entity";
 
 @Entity('player')
 export class Player {
-    @PrimaryGeneratedColumn({ name: 'profilekey' })
+    @PrimaryGeneratedColumn({ name: 'profilekey', type: 'int' })
     profileKey!: number;
 
-    @Column({ name: 'firstname' })
+    @Column({ name: 'firstname', type: 'varchar', length: 50 })
     firstName!: string;
 
-    @Column({ name: 'secondname', type: 'varchar', nullable: true })
+    @Column({ name: 'secondname', type: 'varchar', length: 50, nullable: true })
     secondName!: string | null;
 
-    @Column({ name: 'firstlastname' })
+    @Column({ name: 'firstlastname', type: 'varchar', length: 50 })
     firstLastname!: string;
 
-    @Column({ name: 'secondlastname', type: 'varchar', nullable: true })
+    @Column({ name: 'secondlastname', type: 'varchar', length: 50, nullable: true })
     secondLastname!: string | null;
 
     @Column({ name: 'birthday', type: 'date', nullable: true })
     birthday!: Date | null;
 
-    @Column({ name: 'sex' })
+    @Column({ name: 'sex', type: 'varchar', length: 10 })
     sex!: string;
 
-    @Column({ name: 'place_placekey', type: 'int', nullable: true })
-    place_placeKey!: number | null;
-
-    @Column({ name: 'photoone', type: 'varchar', nullable: true })
+    @Column({ name: 'photoone', type: 'text', nullable: true })
     photoOne!: string | null;
 
-    @Column({ name: 'phototwo', type: 'varchar', nullable: true })
+    @Column({ name: 'phototwo', type: 'text', nullable: true })
     photoTwo!: string | null;
+
+    @Column({ name: 'place_placekey', type: 'int' })
+    place_placeKey!: number;
 
     @OneToOne(() => IdentityDocument, (identityDocument) => identityDocument.player)
     identityDocument?: IdentityDocument | null;
 
-    @OneToOne( () => Stats, (stats) => stats.player)
+    @OneToOne(() => Stats, (stats) => stats.player)
     stats?: Stats | null;
 
-    @OneToMany(() => Email,  (email) => email.player)
+    @OneToOne(() => Account, (account) => account.player)
+    account?: Account | null;
+
+    @OneToOne(() => Profile, (profile) => profile.player)
+    profile?: Profile | null;
+
+    @OneToMany(() => Email, (email) => email.player)
     emails?: Email[];
 
     @OneToMany(() => Phone, (phone) => phone.player)
@@ -73,9 +82,12 @@ export class Player {
     @OneToMany(() => PlayerStatus, (playerStatus) => playerStatus.player)
     playerStatus?: PlayerStatus[];
 
-    @ManyToOne(() => Place, (place) => place.placeKey)
+    @OneToMany(() => PlayerMatch, (playerMatch) => playerMatch.player)
+    playerMatches?: PlayerMatch[];
+
+    @ManyToOne(() => Place, (place) => place.players)
     @JoinColumn({ name: 'place_placekey' })
-    place?: Place | null;
+    place?: Place;
 
     constructor(partial?: Partial<Player>) {
         if (partial) {

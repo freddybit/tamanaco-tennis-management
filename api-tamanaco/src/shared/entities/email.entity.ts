@@ -1,27 +1,25 @@
-import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from "typeorm";
+import { Column, Entity, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn } from "typeorm";
 import { Player } from "../../players/entities/player.entity";
+import { Profile } from "./profile.entity";
 
 @Entity('email')
 export class Email {
 
-    @PrimaryGeneratedColumn({ name: 'emailkey' })
+    @PrimaryGeneratedColumn({ name: 'emailkey', type: 'int' })
     emailKey!: number;
 
-    @Column({ name: 'username' })
-    username!: string;
+    @Column({ name: 'address', type: 'varchar', length: 255, unique: true })
+    address!: string;
 
-    @Column({ name: 'atsymbol', type: 'varchar', default: '@', length: 5 })
-    atSymbol: string = '@';
+    @Column({ name: 'player_profilekey', type: 'int', nullable: true })
+    Player_profileKey!: number | null;
 
-    @Column({ name: 'domainname' })
-    domainName!: string;
-
-    @Column({ name: 'player_profilekey' })
-    Player_profileKey!: number;
-
-    @ManyToOne(() => Player, (player) => player.emails, { onDelete: 'CASCADE' })
-    @JoinColumn({ name: "player_profilekey" })
+    @ManyToOne(() => Player, (player) => player.emails, { nullable: true, onDelete: 'CASCADE' })
+    @JoinColumn({ name: 'player_profilekey' })
     player?: Player | null;
+
+    @OneToMany(() => Profile, (profile) => profile.email)
+    profiles?: Profile[];
 
     constructor(partial?: Partial<Email>) {
         if (partial) {

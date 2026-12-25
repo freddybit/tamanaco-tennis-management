@@ -150,30 +150,3 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
-
-/* Agrupador de inputs de correo con el @ en el medio */
-.email-input-group {
-  display: flex;
-  align-items: flex-end;
-  /* Alinea el @ con la altura de los inputs, no con los labels */
-  gap: 0.5rem;
-  width: 100%;
-}
-
-.email-input-group app-form-field {
-  flex: 1;
-}
-
-/* Símbolo @ intermedio estilizado */
-.email-at-separator {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 38px;
-  /* Altura idéntica al input para centrado vertical perfecto */
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--text-muted, #64748b);
-  user-select: none;
-  padding-bottom: 2px;
-}

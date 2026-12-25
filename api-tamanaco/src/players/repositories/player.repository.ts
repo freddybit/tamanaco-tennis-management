@@ -1,4 +1,4 @@
-import { Repository, UpdateResult } from "typeorm";
+import { DeleteResult, Repository } from "typeorm";
 import { Player } from "../entities/player.entity";
 import { InjectRepository } from "@nestjs/typeorm";
 import { BadGatewayException, Injectable, NotFoundException } from "@nestjs/common";
@@ -32,11 +32,21 @@ export class PlayerRepository {
                 },
                 verifications: true,
                 playerDoubles: true,
-                place: true,
+                place: {
+                    place: {
+                        place: true,
+                    },
+                },
                 stats: true,
+                account: true,
                 participations: true,
                 playerTennisCategories: {
-                    tennisCategory: true,
+                    tennisCategory: {
+                        ranking: true,
+                    },
+                },
+                playerStatus: {
+                    status: true,
                 },
             },
         });
@@ -64,9 +74,13 @@ export class PlayerRepository {
                 playerDoubles: true,
                 place: true,
                 stats: true,
+                account: true,
                 participations: true,
                 playerTennisCategories: {
                     tennisCategory: true,
+                },
+                playerStatus: {
+                    status: true,
                 },
             },
         });
@@ -81,6 +95,7 @@ export class PlayerRepository {
                 secondName: updatePlayer.secondName,
                 secondLastname: updatePlayer.secondLastname,
                 birthday: updatePlayer.birthday,
+                sex: updatePlayer.sex,
                 place_placeKey: updatePlayer.place_placeKey,
                 photoOne: updatePlayer.photoOne,
                 photoTwo: updatePlayer.photoTwo,
@@ -88,10 +103,10 @@ export class PlayerRepository {
         );
     }
 
-    async deleteById(playerKey: number) {
-        await this.typeOrmRepository.delete(
+    async deleteById(playerKey: number): Promise<DeleteResult> {
+        return await this.typeOrmRepository.delete(
             { profileKey: playerKey },
-        )
+        );
     }
 
 }

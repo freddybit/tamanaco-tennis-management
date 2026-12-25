@@ -1,29 +1,31 @@
-import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from "typeorm";
+import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, Unique } from "typeorm";
 import { TennisCategory } from "./tennis-category.entity";
 import { Player } from "../../players/entities/player.entity";
 
-@Entity({ name: 'playertenniscategory' })
+@Entity('playertenniscategory')
+@Unique('PlayerTennisCategory_UQ', ['player_profileKey', 'tennisCategory_catKey'])
 export class PlayerTennisCategory {
 
     @PrimaryGeneratedColumn({ name: 'platencatkey', type: 'int' })
     plaTenCatKey!: number;
 
-    @Column({ name: 'rankingPosition', type: 'int', nullable: true })
+    @Column({ name: 'rankingposition', type: 'int' })
     rankingPosition!: number;
 
-    @Column({ name: 'lastUpdate'})
+    @Column({ name: 'lastupdate', type: 'timestamp' })
+    lastUpdate!: Date;
 
-    @Column({ name: 'player_profilekey', type: 'int', nullable: false })
+    @Column({ name: 'player_profilekey', type: 'int' })
     player_profileKey!: number;
 
-    @Column({ name: 'tenniscategory_catkey', type: 'int', nullable: false })
+    @Column({ name: 'tenniscategory_catkey', type: 'int' })
     tennisCategory_catKey!: number;
 
-    @ManyToOne(() => TennisCategory, (tennisCategory) => tennisCategory.playerTennisCategories)
+    @ManyToOne(() => TennisCategory, (tennisCategory) => tennisCategory.playerTennisCategories, { onDelete: 'CASCADE' })
     @JoinColumn({ name: 'tenniscategory_catkey' })
     tennisCategory!: TennisCategory;
 
-    @ManyToOne(() => Player, (player) => player.playerTennisCategories)
+    @ManyToOne(() => Player, (player) => player.playerTennisCategories, { onDelete: 'CASCADE' })
     @JoinColumn({ name: 'player_profilekey' })
     player!: Player;
 

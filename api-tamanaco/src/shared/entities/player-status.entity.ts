@@ -5,10 +5,10 @@ import { Player } from "../../players/entities/player.entity";
 @Entity('playerstatus')
 export class PlayerStatus {
 
-    @PrimaryGeneratedColumn({ name: 'playerstatuskey', type: 'int'})
+    @PrimaryGeneratedColumn({ name: 'playerstatuskey', type: 'int' })
     playerStatusKey!: number;
 
-    @Column({ name: 'playerStatusDate', type: 'timestamp' })
+    @Column({ name: 'playerstatusdate', type: 'timestamp' })
     playerStatusDate!: Date;
 
     @Column({ name: 'status_statuskey', type: 'int' })

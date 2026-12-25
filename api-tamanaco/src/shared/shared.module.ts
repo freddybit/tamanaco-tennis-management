@@ -24,6 +24,12 @@ import { StatsRepository } from './repositories/stats.repository';
 import { StatsService } from './services/stats.service';
 import { PlayerStatus } from './entities/player-status.entity';
 import { Status } from './entities/status.entity';
+import { Pitch } from './entities/pitch.entity';
+import { Profile } from './entities/profile.entity';
+import { Role } from './entities/role.entity';
+import { Permission } from './entities/permission.entity';
+import { RolePermission } from './entities/role-permission.entity';
+import { ProfileRole } from './entities/profile-role.entity';
 
 @Module({
   imports: [
@@ -38,6 +44,12 @@ import { Status } from './entities/status.entity';
       Stats,
       Status,
       PlayerStatus,
+      Pitch,
+      Profile,
+      Role,
+      Permission,
+      RolePermission,
+      ProfileRole,
     ]),
   ],
   controllers: [

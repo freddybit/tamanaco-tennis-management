@@ -1,26 +1,26 @@
 import { Column, Entity, OneToMany, PrimaryGeneratedColumn } from "typeorm";
-import { Payment } from "./payment.entity";
+import { Charge } from "./charge.entity";
 
 @Entity('product')
 export class Product {
 
-    @PrimaryGeneratedColumn({ name: 'productkey', type: 'int'})
+    @PrimaryGeneratedColumn({ name: 'productkey', type: 'int' })
     productKey!: number;
 
-    @Column({ name: 'productdescription', type: 'text'})
+    @Column({ name: 'productdescription', type: 'text' })
     productDescription!: string;
 
-    @Column({ name: 'productobservation', type: 'text'})
-    productObservation!: string;
+    @Column({ name: 'productobservation', type: 'text', nullable: true })
+    productObservation!: string | null;
 
-    @Column({ name: 'productdate', type: 'timestamp'})
+    @Column({ name: 'productdate', type: 'timestamp' })
     productDate!: Date;
- 
+
     @Column({ name: 'productprice', type: 'numeric', precision: 10, scale: 2 })
     productPrice!: number;
 
-    @OneToMany(() => Payment, (payment) => payment.product)
-    payments?: Payment[];
+    @OneToMany(() => Charge, (charge) => charge.product)
+    charges?: Charge[];
 
     constructor(partial?: Partial<Product>) {
         if (partial) {

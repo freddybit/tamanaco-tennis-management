@@ -3,13 +3,13 @@ import { Player } from "../../players/entities/player.entity";
 
 @Entity('verification')
 export class Verification {
-    @PrimaryGeneratedColumn({ name: 'verificationkey' })
+    @PrimaryGeneratedColumn({ name: 'verificationkey', type: 'int' })
     verificationKey!: number;
 
-    @Column({ name: 'verificationdate' })
+    @Column({ name: 'verificationdate', type: 'timestamp' })
     verificationDate!: Date;
 
-    @Column({ name: 'player_profilekey' })
+    @Column({ name: 'player_profilekey', type: 'int' })
     Player_profileKey!: number;
 
     @ManyToOne(() => Player, (player) => player.verifications, { onDelete: 'CASCADE' })

@@ -37,9 +37,7 @@ export class EmailRepository {
         await this.teamOrmRepository.update(
             { emailKey: updateEmail.emailKey },
             {
-                username: updateEmail.username,
-                atSymbol: updateEmail.atSymbol,
-                domainName: updateEmail.domainName,
+                address: updateEmail.address,
                 Player_profileKey: updateEmail.Player_profileKey
             }
         );

@@ -1,14 +1,158 @@
-<article>
-  <section>
-    <img src="path/to/image.jpg" alt="Player Image">
-    <div>
-      <h2> {{ `${player()!.firstName} ${player()!.secondName || ''} ${player()!.firstLastname} ${player()!.secondLastname || ''}`.trim() }}</h2>
-      <div>
+<article class="player-detail-page">
+  <header class="detail-topbar">
+    <a routerLink="/backoffice/players" class="btn-back">← Volver al listado</a>
+    @if (player(); as p) {
+      <a [routerLink]="['/backoffice/players', p.profileKey, 'edit']" class="btn-edit">
+        Editar jugador
+      </a>
+    }
+  </header>
 
-        <p><strong>Fecha de nacimiento:</strong> {{ player()!.birthday }}</p>
-        <p><strong>Género:</strong> {{ player()!.sex }}</p>
-
+  @if (isLoading()) {
+    <section class="state-card">
+      <p>Cargando ficha del jugador...</p>
+    </section>
+  } @else if (errorMessage()) {
+    <section class="state-card state-error" role="alert">
+      <p>{{ errorMessage() }}</p>
+      <div class="state-actions">
+        <button type="button" (click)="loadPlayer()">Reintentar</button>
+        <a routerLink="/backoffice/players">Volver a jugadores</a>
       </div>
+    </section>
+  } @else if (player(); as p) {
+    <section class="profile-header">
+      @if (p.photoOne) {
+        <img [src]="p.photoOne" [alt]="'Foto de ' + fullName()" class="profile-avatar" />
+      } @else {
+        <div class="profile-avatar avatar-fallback" aria-label="Sin fotografía">
+          {{ initials() }}
+        </div>
+      }
+
+      <div class="profile-identity">
+        <h1>{{ fullName() }}</h1>
+        <p class="subtitle">
+          @if (p.identityDocument) {
+            <span>{{ p.identityDocument.type }}-{{ p.identityDocument.docNumber }}</span>
+          } @else {
+            <span>Sin documento registrado</span>
+          }
+          @if (latestStatus(); as statusName) {
+            <span class="status-badge">{{ statusName }}</span>
+          }
+        </p>
+      </div>
+    </section>
+
+    <div class="detail-grid">
+      <section class="detail-card">
+        <h2>Información Personal</h2>
+        <dl>
+          <dt>Fecha de nacimiento</dt>
+          <dd>{{ p.birthday || 'No registrada' }}</dd>
+          <dt>Sexo</dt>
+          <dd>{{ p.sex === 'M' ? 'Masculino' : p.sex === 'F' ? 'Femenino' : p.sex }}</dd>
+          <dt>Ubicación</dt>
+          <dd>
+            @if (p.place) {
+              {{ p.place.name }}@if (p.place.place) {, {{ p.place.place.name }}}@if (p.place.place?.place) {, {{ p.place.place?.place?.name }}}
+            } @else {
+              No registrada
+            }
+          </dd>
+        </dl>
+      </section>
+
+      <section class="detail-card">
+        <h2>Contacto</h2>
+        <h3>Correos electrónicos</h3>
+        @if (p.emails && p.emails.length > 0) {
+          <ul>
+            @for (email of p.emails; track email.emailKey ?? $index) {
+              <li>{{ email.address }}</li>
+            }
+          </ul>
+        } @else {
+          <p class="muted">Sin correos registrados</p>
+        }
+
+        <h3>Teléfonos</h3>
+        @if (p.phones && p.phones.length > 0) {
+          <ul>
+            @for (phone of p.phones; track phone.phoneKey ?? $index) {
+              <li>{{ phone.areaCode }} {{ phone.operatorCode }}-{{ phone.phoneNumber }}</li>
+            }
+          </ul>
+        } @else {
+          <p class="muted">Sin teléfonos registrados</p>
+        }
+      </section>
+
+      <section class="detail-card">
+        <h2>Clubes y Categorías</h2>
+        <h3>Clubes afiliados</h3>
+        @if (p.playerClubs && p.playerClubs.length > 0) {
+          <ul>
+            @for (pc of p.playerClubs; track pc.playerClubKey) {
+              <li>{{ pc.club?.clubName || ('Club #' + pc.Club_clubKey) }}</li>
+            }
+          </ul>
+        } @else {
+          <p class="muted">Sin clubes asignados</p>
+        }
+
+        <h3>Categorías de tenis</h3>
+        @if (p.playerTennisCategories && p.playerTennisCategories.length > 0) {
+          <ul>
+            @for (ptc of p.playerTennisCategories; track ptc.plaTenCatKey) {
+              <li>
+                @if (ptc.tennisCategory?.ranking?.name) {
+                  {{ ptc.tennisCategory?.ranking?.name }} —
+                }
+                {{ ptc.tennisCategory?.categoryName || ('Categoría #' + ptc.tennisCategory_catKey) }}
+                — Posición: #{{ ptc.rankingPosition }}
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="muted">Sin categorías asignadas</p>
+        }
+      </section>
+
+      <section class="detail-card">
+        <h2>Cuenta y Estadísticas</h2>
+        @if (p.account; as acc) {
+          <dl>
+            <dt>Nº de cuenta</dt>
+            <dd>#{{ acc.accountNumber }} ({{ acc.statusAccount }})</dd>
+            <dt>Saldo</dt>
+            <dd>{{ acc.balance }} {{ acc.currency }}</dd>
+          </dl>
+        } @else {
+          <p class="muted">Sin cuenta financiera asociada</p>
+        }
+
+        @if (p.stats; as st) {
+          <dl>
+            <dt>Partidos (J / G / P)</dt>
+            <dd>{{ st.matchesPlayed }} / {{ st.matchesWon }} / {{ st.matchesLost }}</dd>
+            <dt>Sets (G / P)</dt>
+            <dd>{{ st.setsWon }} / {{ st.setsLost }}</dd>
+            <dt>Games (G / P)</dt>
+            <dd>{{ st.gamesWon }} / {{ st.gamesLost }}</dd>
+          </dl>
+        } @else {
+          <p class="muted">Sin estadísticas registradas</p>
+        }
+      </section>
     </div>
-  </section>
+
+    @if (p.photoTwo) {
+      <section class="detail-card">
+        <h2>Fotografía Secundaria</h2>
+        <img [src]="p.photoTwo" [alt]="'Foto secundaria de ' + fullName()" class="secondary-photo" />
+      </section>
+    }
+  }
 </article>

@@ -19,9 +19,8 @@ export class EmailService {
         }
 
         const newEmail = new Email({
-            username: email.username,
-            domainName: email.domainName,
-            Player_profileKey: email.Player_profileKey,
+            address: email.address,
+            Player_profileKey: email.Player_profileKey ?? null,
         });
 
         return await this.emailRepository.create(newEmail);

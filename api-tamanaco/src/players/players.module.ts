@@ -15,6 +15,10 @@ import { Phone } from '../shared/entities/phone.entity';
 import { PlayerClub } from '../shared/entities/player-club.entity';
 import { Verification } from '../shared/entities/verification.entity';
 import { Stats } from '../shared/entities/stats.entity';
+import { PlayerTennisCategory } from '../tennis-categories/entities/player-tennis-category.entity';
+import { Account } from '../payments/entities/account.entity';
+import { Status } from '../shared/entities/status.entity';
+import { PlayerStatus } from '../shared/entities/player-status.entity';
 
 @Module({
 imports: [
@@ -29,7 +33,11 @@ imports: [
       PlayerClub,
       Club,
       Verification,
-      Stats
+      Stats,
+      PlayerTennisCategory,
+      Account,
+      Status,
+      PlayerStatus,
     ]),
     SharedModule,
   ],

@@ -9,8 +9,8 @@ import {
   ParseIntPipe,
 } from '@nestjs/common';
 import { PlayersService } from '../services/players.service';
-import type { CreatePlayerDto } from '../dto/create-player.dto';
-import type { UpdatePlayerDto } from '../dto/update-player.dto';
+import { CreatePlayerDto } from '../dto/create-player.dto';
+import { UpdatePlayerDto } from '../dto/update-player.dto';
 
 @Controller('players')
 export class PlayersController {
