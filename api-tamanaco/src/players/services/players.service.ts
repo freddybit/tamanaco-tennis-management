@@ -20,6 +20,9 @@ import { PlayerTennisCategory } from '../../tennis-categories/entities/player-te
 import { Account } from '../../payments/entities/account.entity';
 import { Status } from '../../shared/entities/status.entity';
 import { PlayerStatus } from '../../shared/entities/player-status.entity';
+import { Email } from '../../shared/entities/email.entity';
+import { Phone } from '../../shared/entities/phone.entity';
+import { IdentityDocument } from '../../shared/entities/identity-document.entity';
 
 @Injectable()
 export class PlayersService {
@@ -222,28 +225,161 @@ async create(createPlayerDto: CreatePlayerDto): Promise<Player> {
     return await this.playerRepository.findById(id);
   }
 
-  async update(id: number, updatePlayerDto: UpdatePlayerDto) {
-
+  async update(id: number, updatePlayerDto: UpdatePlayerDto): Promise<Player | null> {
     if (!updatePlayerDto) {
       throw new BadRequestException('El cuerpo de la petición no puede estar vacío');
     }
 
-    let playerToUpdate = await this.playerRepository.findById(id);
-    if (!playerToUpdate) {
+    const existingPlayer = await this.playerRepository.findById(id);
+    if (!existingPlayer) {
       throw new NotFoundException(`No se encontró un jugador con el ID ${id}`);
     }
 
-    if (updatePlayerDto.firstName !== undefined) playerToUpdate.firstName = updatePlayerDto.firstName;
-    if (updatePlayerDto.secondName !== undefined) playerToUpdate.secondName = updatePlayerDto.secondName ?? null;
-    if (updatePlayerDto.firstLastname !== undefined) playerToUpdate.firstLastname = updatePlayerDto.firstLastname;
-    if (updatePlayerDto.secondLastname !== undefined) playerToUpdate.secondLastname = updatePlayerDto.secondLastname ?? null;
-    if (updatePlayerDto.birthday !== undefined) playerToUpdate.birthday = updatePlayerDto.birthday ?? null;
-    if (updatePlayerDto.sex !== undefined) playerToUpdate.sex = updatePlayerDto.sex;
-    if (updatePlayerDto.place_placeKey !== undefined) playerToUpdate.place_placeKey = updatePlayerDto.place_placeKey;
-    if (updatePlayerDto.photoOne !== undefined) playerToUpdate.photoOne = updatePlayerDto.photoOne ?? null;
-    if (updatePlayerDto.photoTwo !== undefined) playerToUpdate.photoTwo = updatePlayerDto.photoTwo ?? null;
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
 
-    return await this.playerRepository.update(playerToUpdate);
+    try {
+      const scalarPatch: Partial<Player> = {};
+      if (updatePlayerDto.firstName !== undefined) scalarPatch.firstName = updatePlayerDto.firstName;
+      if (updatePlayerDto.secondName !== undefined) scalarPatch.secondName = updatePlayerDto.secondName ?? null;
+      if (updatePlayerDto.firstLastname !== undefined) scalarPatch.firstLastname = updatePlayerDto.firstLastname;
+      if (updatePlayerDto.secondLastname !== undefined) scalarPatch.secondLastname = updatePlayerDto.secondLastname ?? null;
+      if (updatePlayerDto.birthday !== undefined) scalarPatch.birthday = updatePlayerDto.birthday ?? null;
+      if (updatePlayerDto.sex !== undefined) scalarPatch.sex = updatePlayerDto.sex;
+      if (updatePlayerDto.place_placeKey !== undefined) scalarPatch.place_placeKey = updatePlayerDto.place_placeKey;
+      if (updatePlayerDto.photoOne !== undefined) scalarPatch.photoOne = updatePlayerDto.photoOne ?? null;
+      if (updatePlayerDto.photoTwo !== undefined) scalarPatch.photoTwo = updatePlayerDto.photoTwo ?? null;
+
+      if (Object.keys(scalarPatch).length > 0) {
+        await queryRunner.manager.update(Player, { profileKey: id }, scalarPatch);
+      }
+
+      if (updatePlayerDto.identityDocuments !== undefined && updatePlayerDto.identityDocuments !== null) {
+        const existingDoc = await queryRunner.manager.findOne(IdentityDocument, {
+          where: { Player_profileKey: id },
+        });
+        if (existingDoc) {
+          await queryRunner.manager.update(
+            IdentityDocument,
+            { docKey: existingDoc.docKey },
+            {
+              type: updatePlayerDto.identityDocuments.type,
+              docNumber: updatePlayerDto.identityDocuments.docNumber,
+            },
+          );
+        } else {
+          await this.identityDocumentService.createWithRunner(queryRunner, {
+            type: updatePlayerDto.identityDocuments.type,
+            docNumber: updatePlayerDto.identityDocuments.docNumber,
+            Player_profileKey: id,
+          });
+        }
+      }
+
+      if (updatePlayerDto.emails !== undefined && updatePlayerDto.emails !== null) {
+        const desiredAddresses = Array.from(
+          new Set(updatePlayerDto.emails.map((e) => e.address.trim())),
+        );
+        const currentEmails = await queryRunner.manager.find(Email, {
+          where: { Player_profileKey: id },
+        });
+        const currentByAddress = new Map(currentEmails.map((e) => [e.address, e]));
+
+        for (const existing of currentEmails) {
+          if (!desiredAddresses.includes(existing.address)) {
+            await queryRunner.manager.delete(Email, { emailKey: existing.emailKey });
+          }
+        }
+        for (const address of desiredAddresses) {
+          if (!currentByAddress.has(address)) {
+            await this.emailService.createWithRunner(queryRunner, {
+              address,
+              Player_profileKey: id,
+            });
+          }
+        }
+      }
+
+      if (updatePlayerDto.phones !== undefined && updatePlayerDto.phones !== null) {
+        await queryRunner.manager.delete(Phone, { Player_profileKey: id });
+        for (const phone of updatePlayerDto.phones) {
+          await this.phoneService.createWithRunner(queryRunner, {
+            areaCode: phone.areaCode,
+            operatorCode: phone.operatorCode,
+            phoneNumber: phone.phoneNumber,
+            Player_profileKey: id,
+          });
+        }
+      }
+
+      if (updatePlayerDto.clubsKeys !== undefined && updatePlayerDto.clubsKeys !== null) {
+        const desiredClubs = new Set(updatePlayerDto.clubsKeys);
+        const currentClubs = await queryRunner.manager.find(PlayerClub, {
+          where: { Player_profileKey: id },
+        });
+        const currentClubIds = new Set(currentClubs.map((c) => c.Club_clubKey));
+
+        for (const existingClub of currentClubs) {
+          if (!desiredClubs.has(existingClub.Club_clubKey)) {
+            await queryRunner.manager.delete(PlayerClub, {
+              playerClubKey: existingClub.playerClubKey,
+            });
+          }
+        }
+        for (const clubKey of desiredClubs) {
+          if (!currentClubIds.has(clubKey)) {
+            await queryRunner.manager.save(
+              PlayerClub,
+              new PlayerClub({ Player_profileKey: id, Club_clubKey: clubKey }),
+            );
+          }
+        }
+      }
+
+      if (
+        updatePlayerDto.tennisCategoriesKeys !== undefined &&
+        updatePlayerDto.tennisCategoriesKeys !== null
+      ) {
+        const desiredCategories = new Set(updatePlayerDto.tennisCategoriesKeys);
+        const currentCategories = await queryRunner.manager.find(PlayerTennisCategory, {
+          where: { player_profileKey: id },
+        });
+        const currentCategoryIds = new Set(
+          currentCategories.map((c) => c.tennisCategory_catKey),
+        );
+
+        for (const existingCat of currentCategories) {
+          if (!desiredCategories.has(existingCat.tennisCategory_catKey)) {
+            await queryRunner.manager.delete(PlayerTennisCategory, {
+              plaTenCatKey: existingCat.plaTenCatKey,
+            });
+          }
+        }
+        const now = new Date();
+        for (const catKey of desiredCategories) {
+          if (!currentCategoryIds.has(catKey)) {
+            await queryRunner.manager.save(
+              PlayerTennisCategory,
+              new PlayerTennisCategory({
+                player_profileKey: id,
+                tennisCategory_catKey: catKey,
+                rankingPosition: 0,
+                lastUpdate: now,
+              }),
+            );
+          }
+        }
+      }
+
+      await queryRunner.commitTransaction();
+      return await this.playerRepository.findById(id);
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
+      this.handleDatabaseError(error, 'Error al actualizar el jugador');
+    } finally {
+      await queryRunner.release();
+    }
   }
 
   async deleteById(id: number) {

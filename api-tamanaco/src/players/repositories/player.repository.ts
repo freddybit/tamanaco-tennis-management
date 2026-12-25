@@ -38,6 +38,9 @@ export class PlayerRepository {
                 playerTennisCategories: {
                     tennisCategory: true,
                 },
+                playerStatus: {
+                    status: true,
+                },
             },
         });
 
@@ -81,6 +84,7 @@ export class PlayerRepository {
                 secondName: updatePlayer.secondName,
                 secondLastname: updatePlayer.secondLastname,
                 birthday: updatePlayer.birthday,
+                sex: updatePlayer.sex,
                 place_placeKey: updatePlayer.place_placeKey,
                 photoOne: updatePlayer.photoOne,
                 photoTwo: updatePlayer.photoTwo,
