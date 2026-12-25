@@ -9,6 +9,7 @@ import { PhoneService } from '../../shared/services/phone.service';
 import { DataSource } from 'typeorm';
 import { StatsService } from '../../shared/services/stats.service';
 import { PlayerClub } from '../../shared/entities/player-club.entity';
+import { PlayerTennisCategory } from '../../tennis-categories/entities/player-tennis-category.entity';
 
 @Injectable()
 export class PlayersService {
@@ -46,7 +47,7 @@ async create(createPlayerDto: CreatePlayerDto): Promise<Player> {
         secondLastname: createPlayerDto.secondLastname ?? null,
         birthday: createPlayerDto.birthday ?? null,
         sex: createPlayerDto.sex,
-        place_placeKey: createPlayerDto.place_placeKey ?? null,
+        place_placeKey: createPlayerDto.place_placeKey,
         photoOne: createPlayerDto.photoOne ?? null,
         photoTwo: createPlayerDto.photoTwo ?? null,
         participations: [],
@@ -65,8 +66,7 @@ async create(createPlayerDto: CreatePlayerDto): Promise<Player> {
       if (createPlayerDto.emails && createPlayerDto.emails.length > 0) {
         for (const email of createPlayerDto.emails) {
           await this.emailService.createWithRunner(queryRunner, {
-            username: email.username,
-            domainName: email.domainName,
+            address: email.address,
             Player_profileKey: savedPlayer.profileKey,
           });
         }
@@ -84,16 +84,22 @@ async create(createPlayerDto: CreatePlayerDto): Promise<Player> {
       }
 
       if (createPlayerDto.tennisCategoriesKeys && createPlayerDto.tennisCategoriesKeys.length > 0) {
-        for (const tennisCategoryKey of createPlayerDto.tennisCategoriesKeys) {
-          await queryRunner.manager.save('PlayerTennisCategory', {
+        const uniqueCategoryKeys = Array.from(new Set(createPlayerDto.tennisCategoriesKeys));
+        const now = new Date();
+        for (const tennisCategoryKey of uniqueCategoryKeys) {
+          const playerTennisCategory = new PlayerTennisCategory({
             player_profileKey: savedPlayer.profileKey,
             tennisCategory_catKey: tennisCategoryKey,
+            rankingPosition: 0,
+            lastUpdate: now,
           });
+          await queryRunner.manager.save(PlayerTennisCategory, playerTennisCategory);
         }
       }
 
       if (createPlayerDto.clubsKeys && createPlayerDto.clubsKeys.length > 0) {
-        for (const clubKey of createPlayerDto.clubsKeys) {
+        const uniqueClubKeys = Array.from(new Set(createPlayerDto.clubsKeys));
+        for (const clubKey of uniqueClubKeys) {
           const playerClub = new PlayerClub({
             Player_profileKey: savedPlayer.profileKey,
             Club_clubKey: clubKey,
@@ -160,7 +166,7 @@ async create(createPlayerDto: CreatePlayerDto): Promise<Player> {
     playerToUpdate.secondLastname = updatePlayerDto.secondLastname ?? null;
     playerToUpdate.birthday = updatePlayerDto.birthday ?? null;
     playerToUpdate.sex = updatePlayerDto.sex;
-    playerToUpdate.place_placeKey = updatePlayerDto.place_placeKey ?? null;
+    playerToUpdate.place_placeKey = updatePlayerDto.place_placeKey;
     playerToUpdate.photoOne = updatePlayerDto.photoOne ?? null;
     playerToUpdate.photoTwo = updatePlayerDto.photoTwo ?? null;
 
