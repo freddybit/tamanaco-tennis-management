@@ -144,9 +144,7 @@ export class PlayersTable {
     return null;
   }
 
-  detailsPlayer(player: Player): void {
-    this.router.navigate(['/backoffice/players', player.profileKey], {
-      state: { player },
-    });
+  detailsPlayer(profileKey: number): void {
+    this.router.navigate(['/backoffice/players', profileKey]);
   }
 }
