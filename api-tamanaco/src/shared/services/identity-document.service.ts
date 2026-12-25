@@ -17,7 +17,7 @@ export class IdentityDocumentService {
         const newDocument = new IdentityDocument({
             type: document.type,
             docNumber: document.docNumber,
-            Player_profileKey: document.Player_profileKey
+            Player_profileKey: document.Player_profileKey!
         });
         return await this.IdentityDocumentRepository.create(newDocument);
     }
@@ -26,7 +26,7 @@ export class IdentityDocumentService {
         const newDocument = new IdentityDocument({
             type: document.type,
             docNumber: document.docNumber,
-            Player_profileKey: document.Player_profileKey
+            Player_profileKey: document.Player_profileKey!
         });
         return await queryRunner.manager.save(IdentityDocument, newDocument);
     }

@@ -1,4 +1,11 @@
-import { BadRequestException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  HttpException,
+  Injectable,
+  InternalServerErrorException,
+  NotFoundException,
+} from '@nestjs/common';
 import { CreatePlayerDto } from '../dto/create-player.dto';
 import { UpdatePlayerDto } from '../dto/update-player.dto';
 import { PlayerRepository } from '../repositories/player.repository';
@@ -6,7 +13,7 @@ import { Player } from '../entities/player.entity';
 import { IdentityDocumentService } from '../../shared/services/identity-document.service';
 import { EmailService } from '../../shared/services/email.service';
 import { PhoneService } from '../../shared/services/phone.service';
-import { DataSource } from 'typeorm';
+import { DataSource, QueryFailedError } from 'typeorm';
 import { StatsService } from '../../shared/services/stats.service';
 import { PlayerClub } from '../../shared/entities/player-club.entity';
 import { PlayerTennisCategory } from '../../tennis-categories/entities/player-tennis-category.entity';
@@ -165,15 +172,42 @@ async create(createPlayerDto: CreatePlayerDto): Promise<Player> {
       return savedPlayer;
     } catch (error) {
       await queryRunner.rollbackTransaction();
-      if (error instanceof BadRequestException) {
-        throw error;
-      }
-      throw new InternalServerErrorException(
-        `Error al crear el jugador: ${(error as Error).message}`,
-      );
+      this.handleDatabaseError(error, 'Error al crear el jugador');
     } finally {
       await queryRunner.release();
     }
+  }
+
+  private handleDatabaseError(error: unknown, fallbackMessage: string): never {
+    if (error instanceof HttpException) {
+      throw error;
+    }
+
+    if (error instanceof QueryFailedError) {
+      const driverError = (error as QueryFailedError & {
+        driverError?: { code?: string; constraint?: string; detail?: string };
+      }).driverError;
+
+      if (driverError?.code === '23505') {
+        const constraint = (driverError.constraint ?? '').toLowerCase();
+        if (constraint.includes('email_address')) {
+          throw new ConflictException('Ya existe un registro con ese correo electrónico.');
+        }
+        throw new ConflictException(
+          `Conflicto de unicidad en base de datos${driverError.detail ? `: ${driverError.detail}` : '.'}`,
+        );
+      }
+
+      if (driverError?.code === '23503') {
+        throw new BadRequestException(
+          `Referencia inválida en base de datos (ubicación, club o categoría inexistente)${driverError.detail ? `: ${driverError.detail}` : '.'}`,
+        );
+      }
+    }
+
+    throw new InternalServerErrorException(
+      `${fallbackMessage}: ${(error as Error).message}`,
+    );
   }
 
   async findAll() {
@@ -199,15 +233,15 @@ async create(createPlayerDto: CreatePlayerDto): Promise<Player> {
       throw new NotFoundException(`No se encontró un jugador con el ID ${id}`);
     }
 
-    playerToUpdate.firstName = updatePlayerDto.firstName;
-    playerToUpdate.secondName = updatePlayerDto.secondName ?? null;
-    playerToUpdate.firstLastname = updatePlayerDto.firstLastname;
-    playerToUpdate.secondLastname = updatePlayerDto.secondLastname ?? null;
-    playerToUpdate.birthday = updatePlayerDto.birthday ?? null;
-    playerToUpdate.sex = updatePlayerDto.sex;
-    playerToUpdate.place_placeKey = updatePlayerDto.place_placeKey;
-    playerToUpdate.photoOne = updatePlayerDto.photoOne ?? null;
-    playerToUpdate.photoTwo = updatePlayerDto.photoTwo ?? null;
+    if (updatePlayerDto.firstName !== undefined) playerToUpdate.firstName = updatePlayerDto.firstName;
+    if (updatePlayerDto.secondName !== undefined) playerToUpdate.secondName = updatePlayerDto.secondName ?? null;
+    if (updatePlayerDto.firstLastname !== undefined) playerToUpdate.firstLastname = updatePlayerDto.firstLastname;
+    if (updatePlayerDto.secondLastname !== undefined) playerToUpdate.secondLastname = updatePlayerDto.secondLastname ?? null;
+    if (updatePlayerDto.birthday !== undefined) playerToUpdate.birthday = updatePlayerDto.birthday ?? null;
+    if (updatePlayerDto.sex !== undefined) playerToUpdate.sex = updatePlayerDto.sex;
+    if (updatePlayerDto.place_placeKey !== undefined) playerToUpdate.place_placeKey = updatePlayerDto.place_placeKey;
+    if (updatePlayerDto.photoOne !== undefined) playerToUpdate.photoOne = updatePlayerDto.photoOne ?? null;
+    if (updatePlayerDto.photoTwo !== undefined) playerToUpdate.photoTwo = updatePlayerDto.photoTwo ?? null;
 
     return await this.playerRepository.update(playerToUpdate);
   }
