@@ -382,7 +382,11 @@ async create(createPlayerDto: CreatePlayerDto): Promise<Player> {
     }
   }
 
-  async deleteById(id: number) {
-    return await this.playerRepository.deleteById(id);
+  async deleteById(id: number): Promise<{ deleted: boolean; profileKey: number }> {
+    const result = await this.playerRepository.deleteById(id);
+    if (!result.affected) {
+      throw new NotFoundException(`No se encontró un jugador con el ID ${id}`);
+    }
+    return { deleted: true, profileKey: id };
   }
 }

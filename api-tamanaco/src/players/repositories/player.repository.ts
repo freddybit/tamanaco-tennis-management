@@ -1,4 +1,4 @@
-import { Repository, UpdateResult } from "typeorm";
+import { DeleteResult, Repository } from "typeorm";
 import { Player } from "../entities/player.entity";
 import { InjectRepository } from "@nestjs/typeorm";
 import { BadGatewayException, Injectable, NotFoundException } from "@nestjs/common";
@@ -92,10 +92,10 @@ export class PlayerRepository {
         );
     }
 
-    async deleteById(playerKey: number) {
-        await this.typeOrmRepository.delete(
+    async deleteById(playerKey: number): Promise<DeleteResult> {
+        return await this.typeOrmRepository.delete(
             { profileKey: playerKey },
-        )
+        );
     }
 
 }
