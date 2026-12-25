@@ -21,6 +21,41 @@
 
 ---
 
+## 2026-12-25 — [DESIGN-013..015] Diseño Técnico y ADR-0001 de RBAC Básico (Pendiente Gate 2)
+- **Equipo / Fase**: Equipo 2 — Diseño y Arquitectura (`team-2-design`)
+- **Rama / PR**: `dev` (documentación de diseño antes de Gate 2)
+- **Spec / Diseño**: `docs/specs/SPEC-013-.../design.md`, `docs/specs/SPEC-014-.../design.md`, `docs/specs/SPEC-015-.../design.md`, `docs/adr/0001-rbac-jwt-architecture.md`
+- **Cambios realizados**:
+  - **ADR-0001**: documentada la arquitectura JWT Bearer (`8h`) + `bcryptjs` + `APP_GUARD` *secure-by-default* con revalidación en BD + `sql/insert-rbac.sql` + bootstrap Admin desde `.env` + Angular 21 Signals SSR-safe.
+  - **Diseño `SPEC-013`**: 3 constraints `UNIQUE` en `sql/create.sql` (`Profile.Email_EmailKey`, `Role.roleName`, `Permission.slug`), semilla idempotente `sql/insert-rbac.sql` (3 roles: `ADMIN`, `STAFF`, `PLAYER` + 24 permisos), actualización de `init-test-db.js` y `AppModule` SSL condicional para `localhost`, `AuthModule` con `POST /auth/login` (correo o cédula) y `GET /auth/me`.
+  - **Diseño `SPEC-014`**: `JwtAuthGuard`, `PermissionsGuard`, `@Public()`, `@RequirePermissions()`, `@RequireAnyPermission()`, `@CurrentUser()`, matriz completa de permisos aplicada a los 8 controladores existentes + API `AccountsController` (`GET /accounts/profiles`, `GET /accounts/roles`, `POST /accounts/profiles` en modo Admin/Staff sin `Player` o activación de `Player`, `PUT /accounts/profiles/:id/roles` con protección anti-lockout).
+  - **Diseño `SPEC-015`**: `AuthService` con Signals y `localStorage` SSR-safe, `authInterceptor`, `authGuard`/`guestGuard`/`permissionGuard`, `Login` reactivo (Correo o Cédula) con sanitización de `returnUrl` y bloqueo a `PLAYER`, y `BackofficeSidebar` dinámico con logout real y visibilidad por permisos.
+  - **Notion**: las 3 fichas actualizadas a estado `Pendiente Gate 2`.
+- **Decisiones tomadas**: ejecutar en 1 rama feature (`feature/SPEC-013-015-rbac-basic`) con commits convencionales trazables por spec (`SPEC-013` → `SPEC-014` → `SPEC-015`), seguido de Verificadores paralelos y SQA.
+- **Verificación y SQA**: contratos verificados contra los 8 controladores actuales de `api-tamanaco`, `verify-schema-sync.js`, `app.routes.ts` y `backoffice-sidebar`.
+- **Pendientes / Bloqueos**: **Esperando aprobación humana de Gate 2** antes de iniciar Equipo 3 (Implementación).
+
+---
+
+## 2026-12-25 — [SPEC-013..015] Análisis de Requisitos de RBAC Básico (Módulo Cuentas — Pendiente Gate 1)
+- **Equipo / Fase**: Equipo 1 — Análisis de Requisitos (`team-1-requirements`)
+- **Rama / PR**: `dev` (documentación de specs antes de Gate 1)
+- **Spec / Diseño**: `docs/specs/SPEC-013-rbac-schema-seeds-and-auth-backend/spec.md`, `docs/specs/SPEC-014-rbac-guards-permissions-and-accounts-api/spec.md`, `docs/specs/SPEC-015-frontend-auth-session-interceptor-and-guards/spec.md`
+- **Cambios realizados**:
+  - **Notion**: creadas 3 fichas (`SPEC-013`, `SPEC-014`, `SPEC-015`) en *Requisitos y Prototipos por Módulo* (`Módulo: Cuentas`, `Prioridad: Alta`, `Estado: Pendiente Gate 1`).
+  - **Git (`docs/specs/`)**: redactados los 3 contratos espejo `spec.md` con reglas de negocio, matriz de roles/permisos, vinculación `Profile ↔ Player` / Admin sin `Player` y criterios *Given / When / Then*.
+- **Decisiones tomadas** (confirmadas con Product Owner):
+  - Login por **correo electrónico** (`Email.address`) o **cédula** (`IdentityDocument.docNumber` para jugadores con `Profile` vinculado).
+  - **3 roles iniciales**: `ADMIN` (acceso total + `backoffice:access`), `STAFF` (`backoffice:access`, CRUD operativo en jugadores/torneos/partidos y solo lectura en pagos/categorías, sin gestión de cuentas) y `PLAYER` (solo su propia información vía `players:read_self` y `GET /auth/me`, sin acceso al backoffice), sobre catálogo extensible de 24 permisos por módulo.
+  - **JWT Access Token** (`Authorization: Bearer`, expiración `8h` configurable) almacenado en `localStorage` (SSR-safe), sin refresh token en esta fase.
+  - Semilla SQL idempotente `sql/insert-rbac.sql` + **Bootstrap idempotente en NestJS** leyendo `ADMIN_EMAIL` / `ADMIN_PASSWORD` desde `.env` (sin secretos en Git).
+  - Agregar 3 restricciones `UNIQUE` en `sql/create.sql`: `Profile(Email_EmailKey)`, `Role(roleName)` y `Permission(slug)`.
+  - API de gestión de cuentas (`POST /accounts/profiles`, `GET /accounts/profiles`, `GET /accounts/roles`, `PUT /accounts/profiles/:id/roles`) incluida en Backend; pantalla CRUD de cuentas en Frontend diferida a una iteración posterior.
+- **Verificación y SQA**: 3/3 fichas creadas en Notion y 3/3 contratos `spec.md` sincronizados bidireccionalmente.
+- **Pendientes / Bloqueos**: **Esperando aprobación humana de Gate 1** sobre `SPEC-013`, `SPEC-014` y `SPEC-015` antes de pasar a Equipo 2 (Diseño).
+
+---
+
 ## 2026-12-25 — [SPEC-001..012] Implementación, Verificación Paralela y SQA en Verde (Módulo Jugadores — 2 Bloques)
 - **Equipo / Fase**: Equipo 3 (Implementación + Verificadores solo-lectura) + Equipo 4 (SQA Estático y Dinámico)
 - **Rama / PR**: `fix/SPEC-001-012-players-fixes` (17 commits trazados, 1 por cada `SPEC-XXX` + dependencias `SYNC-001` + correcciones de Verificadores y SQA)
