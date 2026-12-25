@@ -32,11 +32,18 @@ export class PlayerRepository {
                 },
                 verifications: true,
                 playerDoubles: true,
-                place: true,
+                place: {
+                    place: {
+                        place: true,
+                    },
+                },
                 stats: true,
+                account: true,
                 participations: true,
                 playerTennisCategories: {
-                    tennisCategory: true,
+                    tennisCategory: {
+                        ranking: true,
+                    },
                 },
                 playerStatus: {
                     status: true,
@@ -67,9 +74,13 @@ export class PlayerRepository {
                 playerDoubles: true,
                 place: true,
                 stats: true,
+                account: true,
                 participations: true,
                 playerTennisCategories: {
                     tennisCategory: true,
+                },
+                playerStatus: {
+                    status: true,
                 },
             },
         });
