@@ -1,19 +1,43 @@
 import { Injectable } from '@nestjs/common';
 import { CreatePaymentDto } from '../dto/create-payment.dto';
 import { UpdatePaymentDto } from '../dto/update-payment.dto';
+import { PaymentRepository } from '../repositories/payment.repository';
+import { Payment } from '../entities/payment.entity';
 
 @Injectable()
 export class PaymentsService {
+
+  private readonly paymentRepository: PaymentRepository
+  
+  constructor(paymentRepository: PaymentRepository) {
+    this.paymentRepository = paymentRepository;
+  }
+
   create(createPaymentDto: CreatePaymentDto) {
-    return 'This action adds a new payment';
+    
+    if (!createPaymentDto) {
+      throw new Error('El cuerpo de la petición no puede estar vacío');
+    }
+
+    const newPayment: Payment = new Payment({
+      paymentAmount: createPaymentDto.paymentAmount,
+      paymentDate: createPaymentDto.paymentDate,
+      bolivarExchange: createPaymentDto.bolivarExchange,
+      transmitter: createPaymentDto.transmitter,
+      receptor: createPaymentDto.receptor,
+      badge: createPaymentDto.badge,
+      paymentMethod_payMetKey: createPaymentDto.paymentMethod_payMetKey,
+      account_accountKey: createPaymentDto.account_accountKey
+    });
+    return this.paymentRepository.create(newPayment);
   }
 
   findAll() {
-    return `This action returns all payments`;
+    return this.paymentRepository.findAll();
   }
 
   findOne(id: number) {
-    return `This action returns a #${id} payment`;
+    return this.paymentRepository.findById(id);
   }
 
   update(id: number, updatePaymentDto: UpdatePaymentDto) {
@@ -21,6 +45,6 @@ export class PaymentsService {
   }
 
   remove(id: number) {
-    return `This action removes a #${id} payment`;
+    return this.paymentRepository.deleteById(id);
   }
 }
