@@ -221,6 +221,58 @@ describe('PlayersService (SPEC-001 to SPEC-006)', () => {
     expect(res).toEqual(updated);
   });
 
+  it('SPEC-002: rolls back when initial status "Al día" seed is missing', async () => {
+    queryRunner.manager.findOne.mockResolvedValue(null);
+
+    await expect(
+      service.create({
+        firstName: 'Luis',
+        firstLastname: 'Gomez',
+        sex: 'M',
+        place_placeKey: 2,
+      }),
+    ).rejects.toThrow('No se encontró el estado inicial "Al día"');
+
+    expect(queryRunner.rollbackTransaction).toHaveBeenCalledTimes(1);
+    expect(queryRunner.commitTransaction).not.toHaveBeenCalled();
+  });
+
+  it('SPEC-004: throws NotFoundException when updating non-existent player', async () => {
+    playerRepository.findById.mockRejectedValueOnce(new NotFoundException('Not found'));
+
+    await expect(service.update(999999, { sex: 'F' })).rejects.toThrow(NotFoundException);
+    expect(dataSource.createQueryRunner).not.toHaveBeenCalled();
+  });
+
+  it('SPEC-004: preserves existing rankingPosition and adds only new categories on update', async () => {
+    const existing = { profileKey: 42, firstName: 'Carlos', sex: 'M' } as Player;
+    const updated = { profileKey: 42, firstName: 'Carlos', sex: 'M' } as Player;
+    playerRepository.findById
+      .mockResolvedValueOnce(existing)
+      .mockResolvedValueOnce(updated);
+
+    queryRunner.manager.find.mockResolvedValueOnce([
+      { plaTenCatKey: 10, player_profileKey: 42, tennisCategory_catKey: 3, rankingPosition: 15 },
+      { plaTenCatKey: 11, player_profileKey: 42, tennisCategory_catKey: 4, rankingPosition: 8 },
+    ]);
+
+    await service.update(42, { tennisCategoriesKeys: [3, 9] });
+
+    // Removed category 4 (plaTenCatKey: 11), kept category 3 (rankingPosition: 15 untouched), added category 9
+    expect(queryRunner.manager.delete).toHaveBeenCalledWith(PlayerTennisCategory, {
+      plaTenCatKey: 11,
+    });
+    const addedCatCalls = queryRunner.manager.save.mock.calls.filter(
+      ([entity]) => entity === PlayerTennisCategory,
+    );
+    expect(addedCatCalls).toHaveLength(1);
+    expect(addedCatCalls[0][1]).toMatchObject({
+      player_profileKey: 42,
+      tennisCategory_catKey: 9,
+      rankingPosition: 0,
+    });
+  });
+
   it('SPEC-004: rejects null on NOT NULL scalar fields in update with 400 BadRequest', async () => {
     playerRepository.findById.mockResolvedValueOnce({ profileKey: 42 } as Player);
 
