@@ -1,6 +1,6 @@
 # [SPEC-013] Esquema RBAC, Semillas, Bootstrap Admin y Autenticación JWT (Backend)
 
-- **Estado**: `Aprobado`
+- **Estado**: `Completado`
 - **Fecha**: 2026-12-25
 - **Autor / Equipo**: Equipo 1 — Análisis de Requisitos
 - **Enlace Notion**: https://app.notion.com/p/44139948fd4481e6afa5c21bc794d67f?pvs=204

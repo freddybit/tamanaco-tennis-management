@@ -1,6 +1,6 @@
 # [SPEC-014] Guards, Decoradores de Permisos y API de Gestión de Cuentas (Backend)
 
-- **Estado**: `Aprobado`
+- **Estado**: `Completado`
 - **Fecha**: 2026-12-25
 - **Autor / Equipo**: Equipo 1 — Análisis de Requisitos
 - **Enlace Notion**: https://app.notion.com/p/44139948fd448131a453cefb1d1c4bfd?pvs=204
