@@ -73,7 +73,7 @@ export interface Player {
   sex: string;
   photoOne?: string | null;
   photoTwo?: string | null;
-  place_placeKey: number;
+  place_placeKey?: number | null;
   place?: PlaceHierarchy | null;
   identityDocument?: IdentityDocument | null;
   emails?: Email[];

@@ -142,7 +142,7 @@ export class PlayerCreateForm implements OnInit {
 
     const countryId = countryPlace?.placeKey ?? (statePlace?.place_placeKey ?? 1);
     const stateId = statePlace?.placeKey ?? (cityPlace?.place_placeKey ?? null);
-    const cityId = player.place_placeKey;
+    const cityId = player.place_placeKey ?? null;
 
     if (countryId) {
       this.loadStates(Number(countryId));
