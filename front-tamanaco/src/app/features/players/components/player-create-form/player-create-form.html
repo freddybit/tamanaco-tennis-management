@@ -128,22 +128,13 @@
 
       @for (item of emails.controls; track $index) {
         <div class="dynamic-row">
-          <div class="email-input-group flex-grow">
+          <div class="flex-grow">
             <form-field
-              [id]="'email-user-' + $index"
-              label="Usuario"
-              [control]="getEmailControl($index, 'username')"
-              placeholder="carlos.mendoza"
-              [required]="true"
-            />
-
-            <span class="email-at-separator">@</span>
-
-            <form-field
-              [id]="'email-domain-' + $index"
-              label="Dominio"
-              [control]="getEmailControl($index, 'domainName')"
-              placeholder="gmail.com"
+              [id]="'email-address-' + $index"
+              label="Correo electrónico"
+              type="email"
+              [control]="getEmailControl($index, 'address')"
+              placeholder="carlos.mendoza@gmail.com"
               [required]="true"
             />
           </div>
@@ -259,6 +250,6 @@
   <!-- Barra de Botones Abajo (Ocupa todo el ancho) -->
   <footer class="form-actions">
     <button type="button" class="btn-cancel" (click)="onCancel()">Cancelar</button>
-    <button type="submit" class="btn-submit" [disabled]="form.invalid">Guardar Jugador</button>
+    <button type="submit" class="btn-submit" [disabled]="form.invalid">{{ submitLabel() }}</button>
   </footer>
 </form>

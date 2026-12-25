@@ -2,7 +2,7 @@ import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { PlayersTable } from '../../components/players-table/players-table';
 import { PlayersService } from '../../services/players.service';
-import { Player } from '../../../../shared/models/player.model';
+import { Player, PlayerTable } from '../../../../shared/models/player.model';
 
 @Component({
   selector: 'app-manage-players',
@@ -50,6 +50,26 @@ export class ManagePlayers implements OnInit {
           err?.error?.message || 'No se pudieron cargar los jugadores. Intenta nuevamente.',
         );
         this.isLoading.set(false);
+      },
+    });
+  }
+
+  handleDeletePlayer(player: PlayerTable): void {
+    const fullName = `${player.firstName} ${player.firstLastname}`.trim();
+    if (typeof window !== 'undefined' && !window.confirm(`¿Seguro que deseas eliminar a ${fullName}?`)) {
+      return;
+    }
+
+    this.errorMessage.set(null);
+    this.playersService.delete(player.profileKey).subscribe({
+      next: () => {
+        this.players.update((list) => list.filter((p) => p.profileKey !== player.profileKey));
+      },
+      error: (err) => {
+        console.error('Error eliminando jugador:', err);
+        this.errorMessage.set(
+          err?.error?.message || `No se pudo eliminar al jugador ${fullName}.`,
+        );
       },
     });
   }

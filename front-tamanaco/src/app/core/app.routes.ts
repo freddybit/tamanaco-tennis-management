@@ -25,7 +25,6 @@ export const routes: Routes = [
       { path: 'players/:id/edit', component: CreatePlayers },
       // Tournaments routes
       { path: 'tournaments', component: ManageTournaments },
-      { path: 'tournaments/new', component: CreatePlayers },
     ],
   },
 ];

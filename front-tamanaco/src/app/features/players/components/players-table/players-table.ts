@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import {
   ColumnDef,
   createAngularTable,
@@ -25,6 +25,7 @@ export class PlayersTable {
   readonly router = inject(Router);
 
   readonly players = input.required<Player[]>();
+  readonly deletePlayer = output<PlayerTable>();
 
   readonly dataPlayers = computed<PlayerTable[]>(() => {
     return this.players().map((player) => {
@@ -146,5 +147,13 @@ export class PlayersTable {
 
   detailsPlayer(profileKey: number): void {
     this.router.navigate(['/backoffice/players', profileKey]);
+  }
+
+  editPlayer(profileKey: number): void {
+    this.router.navigate(['/backoffice/players', profileKey, 'edit']);
+  }
+
+  requestDeletePlayer(player: PlayerTable): void {
+    this.deletePlayer.emit(player);
   }
 }

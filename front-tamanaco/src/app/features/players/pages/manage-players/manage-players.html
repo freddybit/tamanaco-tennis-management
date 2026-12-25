@@ -26,7 +26,10 @@
     </section>
   } @else {
     <section>
-      <players-table [players]="players()"></players-table>
+      <players-table
+        [players]="players()"
+        (deletePlayer)="handleDeletePlayer($event)"
+      ></players-table>
     </section>
   }
 </article>

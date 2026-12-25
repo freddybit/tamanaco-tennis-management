@@ -27,6 +27,10 @@ export class PlayersService {
     return this.http.get<Player>(`${this.endpoint}/${profileKey}`);
   }
 
+  update(profileKey: number, payload: Partial<CreatePlayerPayload>): Observable<Player> {
+    return this.http.patch<Player>(`${this.endpoint}/${profileKey}`, payload);
+  }
+
   delete(id: number): Observable<void> {
     return this.http.delete<void>(`${this.endpoint}/${id}`);
   }

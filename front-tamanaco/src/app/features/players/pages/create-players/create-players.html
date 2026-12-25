@@ -1,15 +1,27 @@
 <article class="page-container">
   <section class="page-header">
-    <h1>Registrar Nuevo Jugador</h1>
-    <p>Completa la información requerida para dar de alta al jugador en el sistema.</p>
+    <h1>{{ isEditMode() ? 'Editar Jugador' : 'Registrar Nuevo Jugador' }}</h1>
+    <p>
+      {{
+        isEditMode()
+          ? 'Actualiza los datos personales, contacto, clubes o categoría del jugador.'
+          : 'Completa la información requerida para dar de alta al jugador en el sistema.'
+      }}
+    </p>
   </section>
 
   @if (errorMessage()) {
-    <div class="error-banner">{{ errorMessage() }}</div>
+    <div class="error-banner" role="alert">{{ errorMessage() }}</div>
   }
 
-  <player-create-form
-    (formSubmit)="handlePlayerSubmit($event)"
-    (formCancel)="handleCancel()"
-  />
+  @if (isLoading()) {
+    <p>Cargando información del jugador...</p>
+  } @else {
+    <player-create-form
+      [initialPlayer]="editingPlayer()"
+      [submitLabel]="isEditMode() ? 'Guardar Cambios' : 'Guardar Jugador'"
+      (formSubmit)="handlePlayerSubmit($event)"
+      (formCancel)="handleCancel()"
+    />
+  }
 </article>
