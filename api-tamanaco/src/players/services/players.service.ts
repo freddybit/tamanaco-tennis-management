@@ -206,6 +206,12 @@ async create(createPlayerDto: CreatePlayerDto): Promise<Player> {
           `Referencia inválida en base de datos (ubicación, club o categoría inexistente)${driverError.detail ? `: ${driverError.detail}` : '.'}`,
         );
       }
+
+      if (driverError?.code === '23502' || driverError?.code === '22P02') {
+        throw new BadRequestException(
+          `Datos inválidos o campo obligatorio nulo en base de datos${driverError.detail ? `: ${driverError.detail}` : '.'}`,
+        );
+      }
     }
 
     throw new InternalServerErrorException(
@@ -241,13 +247,33 @@ async create(createPlayerDto: CreatePlayerDto): Promise<Player> {
 
     try {
       const scalarPatch: Partial<Player> = {};
-      if (updatePlayerDto.firstName !== undefined) scalarPatch.firstName = updatePlayerDto.firstName;
+      if (updatePlayerDto.firstName !== undefined) {
+        if (updatePlayerDto.firstName === null) {
+          throw new BadRequestException('firstName no puede ser nulo');
+        }
+        scalarPatch.firstName = updatePlayerDto.firstName;
+      }
       if (updatePlayerDto.secondName !== undefined) scalarPatch.secondName = updatePlayerDto.secondName ?? null;
-      if (updatePlayerDto.firstLastname !== undefined) scalarPatch.firstLastname = updatePlayerDto.firstLastname;
+      if (updatePlayerDto.firstLastname !== undefined) {
+        if (updatePlayerDto.firstLastname === null) {
+          throw new BadRequestException('firstLastname no puede ser nulo');
+        }
+        scalarPatch.firstLastname = updatePlayerDto.firstLastname;
+      }
       if (updatePlayerDto.secondLastname !== undefined) scalarPatch.secondLastname = updatePlayerDto.secondLastname ?? null;
       if (updatePlayerDto.birthday !== undefined) scalarPatch.birthday = updatePlayerDto.birthday ?? null;
-      if (updatePlayerDto.sex !== undefined) scalarPatch.sex = updatePlayerDto.sex;
-      if (updatePlayerDto.place_placeKey !== undefined) scalarPatch.place_placeKey = updatePlayerDto.place_placeKey;
+      if (updatePlayerDto.sex !== undefined) {
+        if (updatePlayerDto.sex === null) {
+          throw new BadRequestException('sex no puede ser nulo');
+        }
+        scalarPatch.sex = updatePlayerDto.sex;
+      }
+      if (updatePlayerDto.place_placeKey !== undefined) {
+        if (updatePlayerDto.place_placeKey === null) {
+          throw new BadRequestException('place_placeKey no puede ser nulo');
+        }
+        scalarPatch.place_placeKey = updatePlayerDto.place_placeKey;
+      }
       if (updatePlayerDto.photoOne !== undefined) scalarPatch.photoOne = updatePlayerDto.photoOne ?? null;
       if (updatePlayerDto.photoTwo !== undefined) scalarPatch.photoTwo = updatePlayerDto.photoTwo ?? null;
 

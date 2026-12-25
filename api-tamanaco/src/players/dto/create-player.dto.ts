@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import {
   IsArray,
+  IsDate,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -36,6 +37,7 @@ export class CreatePlayerDto {
 
   @IsOptional()
   @Type(() => Date)
+  @IsDate({ message: 'La fecha de nacimiento debe ser una fecha válida' })
   birthday?: Date | null;
 
   @IsString()

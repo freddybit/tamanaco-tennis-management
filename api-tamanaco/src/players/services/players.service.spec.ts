@@ -221,6 +221,16 @@ describe('PlayersService (SPEC-001 to SPEC-006)', () => {
     expect(res).toEqual(updated);
   });
 
+  it('SPEC-004: rejects null on NOT NULL scalar fields in update with 400 BadRequest', async () => {
+    playerRepository.findById.mockResolvedValueOnce({ profileKey: 42 } as Player);
+
+    await expect(
+      service.update(42, { firstName: null as unknown as string }),
+    ).rejects.toThrow(BadRequestException);
+
+    expect(queryRunner.rollbackTransaction).toHaveBeenCalledTimes(1);
+  });
+
   it('SPEC-005: throws NotFoundException (404) when deleting non-existent player', async () => {
     playerRepository.deleteById.mockResolvedValueOnce({ raw: [], affected: 0 });
     await expect(service.deleteById(9999)).rejects.toThrow(NotFoundException);
