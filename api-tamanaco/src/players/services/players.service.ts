@@ -10,6 +10,9 @@ import { DataSource } from 'typeorm';
 import { StatsService } from '../../shared/services/stats.service';
 import { PlayerClub } from '../../shared/entities/player-club.entity';
 import { PlayerTennisCategory } from '../../tennis-categories/entities/player-tennis-category.entity';
+import { Account } from '../../payments/entities/account.entity';
+import { Status } from '../../shared/entities/status.entity';
+import { PlayerStatus } from '../../shared/entities/player-status.entity';
 
 @Injectable()
 export class PlayersService {
@@ -120,6 +123,42 @@ async create(createPlayerDto: CreatePlayerDto): Promise<Player> {
         gamesLost: 0,
         averageGamesWon: 0,
       }, savedPlayer.profileKey);
+
+      const createdAt = new Date();
+      const newAccount = new Account({
+        accountNumber: 100000 + savedPlayer.profileKey,
+        statusAccount: 'ACTIVE',
+        balance: 0,
+        creditLimit: 0,
+        currency: 'USD',
+        lastPaymentDate: createdAt,
+        lastChargeDate: null,
+        createdAt,
+        updatedAt: createdAt,
+        player_profileKey: savedPlayer.profileKey,
+      });
+      await queryRunner.manager.save(Account, newAccount);
+
+      const initialStatus =
+        (await queryRunner.manager.findOne(Status, {
+          where: { statusName: 'Al día' },
+        })) ??
+        (await queryRunner.manager.findOne(Status, {
+          where: { statusKey: 1 },
+        }));
+
+      if (!initialStatus) {
+        throw new InternalServerErrorException(
+          'No se encontró el estado inicial "Al día" en la tabla status.',
+        );
+      }
+
+      const newPlayerStatus = new PlayerStatus({
+        playerStatusDate: createdAt,
+        Player_profileKey: savedPlayer.profileKey,
+        Status_statusKey: initialStatus.statusKey,
+      });
+      await queryRunner.manager.save(PlayerStatus, newPlayerStatus);
 
       await queryRunner.commitTransaction();
 
