@@ -1,0 +1,83 @@
+name: CI — Tamanaco Tennis Management
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
+
+jobs:
+  backend-and-schema:
+    name: Backend Build, DDL↔ORM Sync & Tests
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: tamanaco_test
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: api-tamanaco/package-lock.json
+
+      - name: Install backend dependencies
+        working-directory: api-tamanaco
+        run: npm ci
+
+      - name: Build NestJS API
+        working-directory: api-tamanaco
+        run: npm run build
+
+      - name: Verify DDL <-> TypeORM 1:1 Sync
+        run: node .agents/scripts/verify-schema-sync.js
+
+      - name: Apply DDL & Seeds to isolated test DB
+        env:
+          DATABASE_URL_TEST: postgresql://postgres:postgres@localhost:5433/tamanaco_test
+        run: node .agents/scripts/init-test-db.js
+
+      - name: Run backend unit tests
+        working-directory: api-tamanaco
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5433/tamanaco_test
+        run: npm test -- --passWithNoTests
+
+  frontend-check:
+    name: Frontend Type-Check (Angular 21)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: front-tamanaco/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: front-tamanaco
+        run: npm ci
+
+      - name: Type-check Angular app
+        working-directory: front-tamanaco
+        run: npx tsc -p tsconfig.app.json --noEmit

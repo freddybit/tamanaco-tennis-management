@@ -1,0 +1,142 @@
+# Bitácora del Proyecto — Tamanaco Tennis Management
+
+> Registro cronológico inmutable de todo lo realizado en el proyecto (**entradas más recientes arriba**).
+> **Regla obligatoria**: cada equipo/fase debe agregar una entrada aquí al cerrar trabajo, antes de abrir PR o pasar un Quality Gate.
+
+## Plantilla de Entrada
+```markdown
+## YYYY-MM-DD — [ID-SPEC o Tarea] Título breve
+- **Equipo / Fase**: (Análisis | Diseño | Implementación | Verificación | SQA | Despliegue)
+- **Rama / PR**: `dev` o `feature/<ID>-<slug>` (#PR)
+- **Spec / Diseño**: `docs/specs/<ID>-<slug>/spec.md` (o N/A)
+- **Cambios realizados**:
+  - **BD (`sql/`)**: ...
+  - **Backend (`api-tamanaco/`)**: ...
+  - **Frontend (`front-tamanaco/`)**: ...
+  - **Infra / Agentes**: ...
+- **Decisiones tomadas**: ...
+- **Verificación y SQA**: (resultado de `verify-schema-sync`, builds, verificadores y tests)
+- **Pendientes / Bloqueos**: ...
+```
+
+---
+
+## 2026-12-25 — [SPEC-001..012] Implementación, Verificación Paralela y SQA en Verde (Módulo Jugadores — 2 Bloques)
+- **Equipo / Fase**: Equipo 3 (Implementación + Verificadores solo-lectura) + Equipo 4 (SQA Estático y Dinámico)
+- **Rama / PR**: `fix/SPEC-001-012-players-fixes` (17 commits trazados, 1 por cada `SPEC-XXX` + dependencias `SYNC-001` + correcciones de Verificadores y SQA)
+- **Spec / Diseño**: `docs/specs/DESIGN-BLOCK-1-players-backend.md`, `docs/specs/DESIGN-BLOCK-2-players-frontend.md`, `docs/specs/SPEC-001`..`SPEC-012`
+- **Cambios realizados**:
+  - **Bloque 1 Backend (`SPEC-001` a `SPEC-006`)**:
+    - `SPEC-001` (`151fa24`): `PlayerTennisCategory` tipado con `rankingPosition: 0`, `lastUpdate: new Date()` y deduplicación.
+    - `SPEC-002` (`01f9d7c`): creación atómica de `Account` (1:1) y `PlayerStatus` inicial (`Al día`) en `POST /players`.
+    - `SPEC-003` (`7846830`, `d9acbf4`): clases DTO con `class-validator` (`@IsDate()` en `birthday`), `ValidationPipe` movido antes de `app.listen()` en `main.ts`, mapeo PG `23505`→`409` y `23503`/`23502`/`22P02`→`400`.
+    - `SPEC-004` (`f68351b`, `d9acbf4`): `PATCH /players/:id` transaccional (`sex`, rechazo de `null` en campos `NOT NULL`, sincronización de relaciones preservando `rankingPosition` y retorno de `findById(id)`).
+    - `SPEC-005` (`78284a8`): `DELETE /players/:id` devuelve `404` si no existe.
+    - `SPEC-006` (`0ae5a17`): `GET /players/details` incluye `playerStatus.status` y `account`; `GET /players/:id` incluye `account`, `place.place.place` y `tennisCategory.ranking`.
+  - **Bloque 2 Frontend (`SPEC-007` a `SPEC-012`)**:
+    - `SPEC-011` (`f80fb03`, `f524b3d`): `Player` model alineado a relaciones reales del backend, `@empty` en bucle de filas de `PlayersTable`, `pageSize: 10`.
+    - `SPEC-010` (`9413a79`): eliminado `import { Router } from 'express'`, `playersCount`/`clubsCount` únicos con `computed()`, estados de carga y error con reintento.
+    - `SPEC-008` (`c0f293b`): `withComponentInputBinding()` en `app.config.ts` y carga real desde API en `DetailsPlayer`.
+    - `SPEC-007` (`27da7dc`, `addb37a`): `DetailsPlayer` protegido contra `null`, foto real con avatar fallback y ficha completa (incluyendo jerarquía de ubicación y ranking).
+    - `SPEC-009` (`c7627d1`, `addb37a`): acciones Editar/Eliminar conectadas (typo `"Elimar"` corregido), modo edición con precarga de cascadas en `CreatePlayers`/`PlayerCreateForm`, `Validators.required`+`maxLength` en `phones[*].areaCode` y eliminada ruta errónea `tournaments/new -> CreatePlayers`.
+    - `SPEC-012` (`8044490`): `backoffice/**` con `RenderMode.Client` en `app.routes.server.ts` (`ng build` en verde).
+  - **Pruebas y workflows**: calibrados `max_tokens` y `dev..HEAD` en `verify_implementation.py` y `run_sqa_pipeline.py`; agregadas suites `players.service.spec.ts`, `player.repository.spec.ts`, `players.controller.spec.ts` y `test/players.e2e-spec.ts` (`6bfdc23`).
+  - **Notion**: las 12 fichas movidas a `Listo para Despliegue`.
+- **Verificación y SQA**:
+  - **Verificadores Paralelos Solo-Lectura**: Ronda 1 detectó 4 bloqueantes (`@IsDate`, `null` en `PATCH`, `email.model.ts` unstaged, `areaCode` required) → corregidos → **Ronda 2: `PASS` global (`DB: PASS`, `Backend: PASS`, `Frontend: PASS`)**.
+  - **SQA Estático + Dinámico**: Ronda 1 `Static: PASS`, `Dynamic: FAIL` (brechas de tests) → agregadas 3 suites + E2E → **Ronda 2: `PASS` global (`Static: PASS`, `Dynamic: PASS`, `3/3` suites, `19/19` tests, `nest build`: 0, `tsc`: 0, `ng build`: 0, `verify-schema-sync`: 38/38 y 51/51)**.
+- **Pendientes / Bloqueos**: Docker Desktop apagado en host local (pruebas E2E `test/players.e2e-spec.ts` listas para correr al levantar `docker-compose.test.yml` o en GitHub Actions CI). Siguiente paso acordado: plan de **RBAC básico**.
+
+---
+
+## 2026-12-25 — [DESIGN-BLOCK-1 & 2] Diseño Técnico de Corrección de Jugadores (`SPEC-001` a `SPEC-012`) — Pendiente Gate 2
+- **Equipo / Fase**: Equipo 2 — Diseño y Arquitectura (`team-2-design`)
+- **Rama / PR**: `dev` (documentación de diseño antes de Gate 2)
+- **Spec / Diseño**: `docs/specs/DESIGN-BLOCK-1-players-backend.md` y `docs/specs/DESIGN-BLOCK-2-players-frontend.md`
+- **Cambios realizados**:
+  - **Diseño Bloque 1 (`SPEC-001..006`)**: flujo transaccional de `POST`/`PATCH /players`, DTOs `class-validator`, corrección de `ValidationPipe` antes de `app.listen()` en `main.ts`, mapeo `23505`→`409`/`23503`→`400`, alta automática de `Account` y `PlayerStatus`, `DELETE` con `404` y carga de `playerStatus`/`account`.
+  - **Diseño Bloque 2 (`SPEC-007..012`)**: activación de `withComponentInputBinding()` en `app.config.ts`, alineación 1:1 de `Player` model, corrección de `@empty`/`pageSize`, `ManagePlayers` sin `express` y clubes únicos con `computed()`, `DetailsPlayer` completo sin crash, modo edición/eliminación y `RenderMode.Client` para `backoffice/**`.
+  - **Notion**: las 12 fichas actualizadas a estado `Pendiente Gate 2`.
+- **Decisiones tomadas**: ejecutar en 2 bloques ordenados (Backend → Frontend) manteniendo 1 commit convencional trazado por cada `SPEC-XXX`.
+- **Verificación y SQA**: diseños verificados contra `main.ts`, `app.config.ts`, `sql/create.sql` y componentes actuales.
+- **Pendientes / Bloqueos**: **Esperando aprobación humana de Gate 2** antes de iniciar Equipo 3 (Implementación).
+
+---
+
+## 2026-12-25 — [SPEC-001..012] Especificación individual por fallo del Módulo de Jugadores (Pendiente Gate 1)
+- **Equipo / Fase**: Equipo 1 — Análisis de Requisitos (`team-1-requirements`)
+- **Rama / PR**: `dev` (documentación de specs antes de Gate 1)
+- **Spec / Diseño**: `docs/specs/SPEC-001-.../spec.md` hasta `docs/specs/SPEC-012-.../spec.md` + fichas en Notion
+- **Cambios realizados**:
+  - **Notion**: creadas 12 fichas individuales (`SPEC-001` a `SPEC-012`) en la BD *Requisitos y Prototipos por Módulo* (`Módulo: Cuentas`, `Estado: Pendiente Gate 1`) y vinculadas desde la ficha maestra de `Cuentas`.
+  - **Git (`docs/specs/`)**: creados los 12 contratos técnicos espejo `spec.md` con objetivos, reglas de negocio, criterios *Given/When/Then*, alcance y enlaces a Notion.
+- **Decisiones tomadas**: aislar 1 requisito por cada fallo (6 backend + 6 frontend) para canalizar y aislar pruebas/rollbacks de cada corrección; al terminar los 12 fixes, iniciar el plan de **RBAC básico**.
+- **Verificación y SQA**: 12/12 fichas creadas en Notion y 12/12 archivos `spec.md` creados y enlazados bidireccionalmente.
+- **Pendientes / Bloqueos**: **Esperando aprobación humana de Gate 1** sobre `SPEC-001` a `SPEC-012` antes de pasar a Equipo 2 (Diseño).
+
+---
+
+## 2026-12-25 — [NOTION-001] Creación de Centro de Requisitos en Notion (5 Módulos) y Auditoría del Módulo de Jugadores
+- **Equipo / Fase**: Equipo 1 — Análisis de Requisitos + Auditoría de Prototipo
+- **Rama / PR**: `dev`
+- **Spec / Diseño**: Centro Notion (`https://app.notion.com/p/44139948fd4481d8b4b1c749e1d315ff?pvs=204`)
+- **Cambios realizados**:
+  - **Notion**: creada página privada *Tamanaco Tennis Management — Centro de Requisitos*, base de datos inline *Requisitos y Prototipos por Módulo* (`Cuentas`, `Pagos`, `Categorías`, `Torneos`, `Partidos`), plantilla reutilizable *Plantilla de Requisito (Prototipo de Módulo)* y las 5 fichas iniciales de prototipo.
+  - **Auditoría Módulo Jugadores (Back + Front)**: documentados 12 fallos concretos (6 backend, 6 frontend) en la ficha del prototipo de `Cuentas`.
+  - **Contexto**: guardados los IDs/URLs de Notion y los 5 módulos funcionales en `docs/PROJECT_CONTEXT.md`.
+- **Decisiones tomadas**: estructurar el producto en 5 prototipos funcionales (`Cuentas`, `Pagos`, `Categorías`, `Torneos`, `Partidos`) empezando por consolidar `Cuentas` (Jugadores + base de Administradores).
+- **Verificación y SQA**: auditoría de código sobre `api-tamanaco/src/players/` y `front-tamanaco/src/app/features/players/`; páginas y base de datos creadas y verificadas en Notion.
+- **Pendientes / Bloqueos**: definir con el usuario el alcance exacto de `SPEC-001` (Prototipo de Cuentas) para pasar Gate 1.
+
+---
+
+## 2026-12-25 — [SETUP-002] Arquitectura de 5 Equipos de Agentes SDLC, Contexto y Bitácora
+- **Equipo / Fase**: Arquitectura / Setup de Agentes
+- **Rama / PR**: `dev` (pendiente de commit)
+- **Spec / Diseño**: Plan aprobado de arquitectura multi-agente en Antigravity
+- **Cambios realizados**:
+  - **Reglas jerárquicas**: creados `AGENTS.md`, `sql/AGENTS.md`, `api-tamanaco/AGENTS.md` y `front-tamanaco/AGENTS.md`.
+  - **Memoria persistente y plantillas**: creados `docs/PROJECT_CONTEXT.md`, `docs/BITACORA.md`, `docs/specs/_TEMPLATE_SPEC.md`, `docs/specs/_TEMPLATE_DESIGN.md` y `docs/adr/_TEMPLATE_ADR.md`.
+  - **Skills SDLC**: creadas las 7 skills en `.agents/skills/` (`orchestrator-sdlc`, `team-1-requirements`, `team-2-design`, `team-3-implement`, `team-3-verify`, `team-4-sqa`, `team-5-deploy`).
+  - **Automatización y Workflows**: creados `.agents/scripts/verify-schema-sync.js`, `.agents/scripts/init-test-db.js`, `.agents/workflows/verify_implementation.py` y `.agents/workflows/run_sqa_pipeline.py`.
+  - **Infraestructura SQA y CI**: creados `docker-compose.test.yml` y `.github/workflows/ci.yml`.
+- **Decisiones tomadas**:
+  - Arquitectura nativa del workspace (`.agents/` + `AGENTS.md`) + `run_workflow` Python para ciclos paralelos/autónomos.
+  - Requisitos híbridos: Notion + `docs/specs/` en Git; plugins oficiales de Notion y GitHub instalados.
+  - 3 Quality Gates humanos (Requisitos, Diseño, Despliegue); ciclo autónomo en Implementación ↔ Verificadores solo-lectura ↔ SQA.
+- **Verificación y SQA**:
+  - `node .agents/scripts/verify-schema-sync.js`: PASS (`38/38` tablas, `38/38` en `drop.sql`, `51/51` FKs, `0` errores).
+  - `node --check .agents/scripts/init-test-db.js`: PASS.
+  - Validación de frontmatter en las 7 skills (`.agents/skills/*/SKILL.md`) y tamaño de los 4 `AGENTS.md` (`1.6–2.4 KB`): PASS.
+  - Validación sintáctica Python (`ast.parse`) de `verify_implementation.py` y `run_sqa_pipeline.py`: PASS.
+  - Validación YAML de `docker-compose.test.yml` y `.github/workflows/ci.yml`: PASS.
+- **Pendientes / Bloqueos**: configurar cuenta/workspace de Notion para la primera feature piloto.
+
+---
+
+## 2026-12-25 — [SYNC-001] Auditoría ER vs BD, Refactor DDL y Sincronización 1:1 (PostgreSQL + TypeORM + Angular)
+- **Equipo / Fase**: Base de Datos + Implementación + Verificación
+- **Rama / PR**: `dev`
+- **Spec / Diseño**: Comparación contra `docs/tamanaco_er.pdf` y decisiones confirmadas con el usuario
+- **Cambios realizados**:
+  - **BD (`sql/create.sql`, `sql/alter.sql`)**:
+    - Consolidado `sql/create.sql` + `sql/alter.sql` como fuente única de verdad.
+    - Refactorizado `Email`: reemplazados `username`, `atSymbol`, `domainName` por `address VARCHAR(255) NOT NULL UNIQUE` y `Player_profileKey` nullable (soporta perfiles admin/staff sin jugador).
+    - Estandarizadas PKs simples en tablas con clave subrogada (`PlayerTennisCategory`, `RecordStatusMatch`) y agregadas restricciones `UNIQUE` en pares de FK asociativos (`PlayerClub`, `PlayerDouble`, `StageParticipation`, `PaymentAllocation`, `PlayerTennisCategory`, `RolePermission`, `ProfileRole`).
+    - Agregadas restricciones `UNIQUE` 1:1 en `Account.Player_profileKey`, `Profile.Player_profileKey`, `Stats.Player_profileKey`, `Stats.Participation_parKey` y `Charge.Participation_parKey`.
+    - Agregados arcos exclusivos `CHECK` (XOR) en `Charge` (`Product` vs `Participation`) y `Stats` (`Player` vs `Participation`).
+    - Centralizadas las 6 FKs inline de `StageParticipation`, `RolePermission` y `ProfileRole` dentro de `sql/alter.sql` (51 FKs totales).
+    - Aplicados `drop.sql` → `create.sql` → `alter.sql` → `insert-place.sql` → `insert-status.sql` en Neon PostgreSQL con resincronización de secuencias.
+  - **Backend (`api-tamanaco/`)**:
+    - Creadas y registradas las 15 entidades TypeORM faltantes (`Account`, `Charge`, `PaymentAllocation`, `Pitch`, `Match`, `MatchStatus`, `RecordStatusMatch`, `Set`, `PlayerMatch`, `PitchMatch`, `Profile`, `Role`, `Permission`, `RolePermission`, `ProfileRole`).
+    - Sincronizadas las 23 entidades existentes y actualizados DTOs/servicios/repositorios afectados (`Email`, `Payment`, `Product`, `Player`, `Stats`).
+  - **Frontend (`front-tamanaco/`)**:
+    - Actualizados `email.model.ts`, `player.model.ts` y `player-create-form` para usar `address` (`type="email"`) y `place_placeKey` obligatorio.
+- **Decisiones tomadas**:
+  - Mantener `drop.sql` / `create.sql` / `alter.sql` / `insert-*.sql` en la versión actual (sin migraciones incrementales aún).
+- **Verificación y SQA**:
+  - `nest build`: PASS (0 errores).
+  - Auditoría metadatos TypeORM vs DDL: **38/38 tablas**, **51/51 FKs**, **0 diferencias**.
+  - `tsc -p tsconfig.app.json --noEmit` en `front-tamanaco`: PASS (0 errores).
+  - Neon PostgreSQL verificado: 38 tablas, 51 FKs, 13 UNIQUE, 4 arcos CHECK, 363 lugares, 2 estados.
+- **Pendientes / Bloqueos**: resolver deuda preexistente de prerenderizado SSR en rutas `:id` y corregir import de `Router` en `FinancesPlayerTable`.
