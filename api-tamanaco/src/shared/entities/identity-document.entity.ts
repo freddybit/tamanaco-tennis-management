@@ -3,16 +3,16 @@ import { Player } from "../../players/entities/player.entity";
 
 @Entity('identitydocument')
 export class IdentityDocument {
-    @PrimaryGeneratedColumn({ name: 'dockey' })
+    @PrimaryGeneratedColumn({ name: 'dockey', type: 'int' })
     docKey!: number;
 
-    @Column({ name: 'type' })
+    @Column({ name: 'type', type: 'varchar', length: 50 })
     type!: string;
 
-    @Column({ name: 'docnumber' })
+    @Column({ name: 'docnumber', type: 'varchar', length: 50 })
     docNumber!: string;
 
-    @Column({ name: 'player_profilekey' })
+    @Column({ name: 'player_profilekey', type: 'int', unique: true })
     Player_profileKey!: number;
 
     @OneToOne(() => Player, (player) => player.identityDocument, { onDelete: 'CASCADE' })

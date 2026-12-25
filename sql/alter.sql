@@ -67,7 +67,16 @@ ALTER TABLE Tournament ADD CONSTRAINT Tournament_TennisCategory_FK FOREIGN KEY (
 ALTER TABLE TournamentStage ADD CONSTRAINT TournamentStage_Tournament_FK FOREIGN KEY (Tournament_tourKey) REFERENCES Tournament (tourKey) ON DELETE CASCADE;
 ALTER TABLE TournamentStage ADD CONSTRAINT TournamentStage_TournamentStage_FK FOREIGN KEY (TournamentStage_tournamentStageKey) REFERENCES TournamentStage (tournamentStageKey) ON DELETE CASCADE;
 
+ALTER TABLE StageParticipation ADD CONSTRAINT StageParticipation_Stage_FK FOREIGN KEY (TournamentStage_tournamentStageKey) REFERENCES TournamentStage (tournamentStageKey) ON DELETE CASCADE;
+ALTER TABLE StageParticipation ADD CONSTRAINT StageParticipation_Participation_FK FOREIGN KEY (Participation_parKey) REFERENCES Participation (parKey) ON DELETE CASCADE;
+
 ALTER TABLE Verification ADD CONSTRAINT Verification_Player_FK FOREIGN KEY (Player_profileKey) REFERENCES Player (profileKey) ON DELETE CASCADE;
 
 ALTER TABLE Profile ADD CONSTRAINT Profile_Email_FK FOREIGN KEY (Email_EmailKey) REFERENCES Email (emailKey) ON DELETE CASCADE;
 ALTER TABLE Profile ADD CONSTRAINT Profile_Player_FK FOREIGN KEY (Player_profileKey) REFERENCES Player (profileKey) ON DELETE CASCADE;
+
+ALTER TABLE RolePermission ADD CONSTRAINT RolePermission_Permission_FK FOREIGN KEY (Permission_permissionKey) REFERENCES Permission (permissionKey) ON DELETE CASCADE;
+ALTER TABLE RolePermission ADD CONSTRAINT RolePermission_Role_FK FOREIGN KEY (Role_roleKey) REFERENCES Role (roleKey) ON DELETE CASCADE;
+
+ALTER TABLE ProfileRole ADD CONSTRAINT ProfileRole_Profile_FK FOREIGN KEY (Profile_profileKey) REFERENCES Profile (profileKey) ON DELETE CASCADE;
+ALTER TABLE ProfileRole ADD CONSTRAINT ProfileRole_Role_FK FOREIGN KEY (Role_roleKey) REFERENCES Role (roleKey) ON DELETE CASCADE;

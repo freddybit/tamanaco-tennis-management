@@ -12,14 +12,14 @@ export class Tournament {
     @Column({ name: 'tourname', type: 'varchar', length: 100 })
     tourName!: string;
 
-    @Column({ name: 'tourdescription', type: 'text' })
-    tourDescription!: string;
+    @Column({ name: 'tourdescription', type: 'text', nullable: true })
+    tourDescription!: string | null;
 
-    @Column({ name: 'startdate', type: 'date' })
-    startDate!: Date;
+    @Column({ name: 'startdate', type: 'timestamp', nullable: true })
+    startDate!: Date | null;
 
-    @Column({ name: 'enddate', type: 'date' })
-    endDate!: Date;
+    @Column({ name: 'enddate', type: 'timestamp', nullable: true })
+    endDate!: Date | null;
 
     @Column({ name: 'tenniscategory_catkey', type: 'int' })
     tennisCategory_catKey!: number;
@@ -39,6 +39,5 @@ export class Tournament {
             Object.assign(this, partial);
         }
     }
- 
+
 }
-    
