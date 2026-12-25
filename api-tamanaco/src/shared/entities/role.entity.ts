@@ -8,7 +8,7 @@ export class Role {
     @PrimaryGeneratedColumn({ name: 'rolekey', type: 'int' })
     roleKey!: number;
 
-    @Column({ name: 'rolename', type: 'varchar', length: 100 })
+    @Column({ name: 'rolename', type: 'varchar', length: 100, unique: true })
     roleName!: string;
 
     @Column({ name: 'roledescription', type: 'text', nullable: true })

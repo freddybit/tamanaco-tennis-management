@@ -44,6 +44,7 @@ const scripts = [
   'sql/alter.sql',
   'sql/insert-place.sql',
   'sql/insert-status.sql',
+  'sql/insert-rbac.sql',
 ];
 
 (async () => {
