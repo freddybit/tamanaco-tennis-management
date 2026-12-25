@@ -1,5 +1,6 @@
-import { Component, Renderer2 } from '@angular/core';
+import { Component, inject, Renderer2 } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
+import { AuthService } from '../../../../features/auth/services/auth.service';
 
 @Component({
   selector: 'backoffice-sidebar',
@@ -8,7 +9,12 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
   styleUrl: './backoffice-sidebar.css',
 })
 export class BackofficeSidebar {
-  constructor(private renderer: Renderer2) {}
+  private readonly renderer = inject(Renderer2);
+  readonly authService = inject(AuthService);
+
+  onLogout(): void {
+    this.authService.logout();
+  }
 
   toggleSubMenu(sidebar: HTMLElement, submenu: HTMLElement, btn: HTMLElement): void {
     if (!submenu || !btn) return;
