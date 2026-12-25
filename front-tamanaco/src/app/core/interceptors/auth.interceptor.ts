@@ -5,11 +5,16 @@ import { catchError, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../../features/auth/services/auth.service';
 
+function isApiEndpoint(url: string): boolean {
+  const base = environment.apiUrl.replace(/\/+$/, '');
+  return url === base || url.startsWith(`${base}/`);
+}
+
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const authService = inject(AuthService);
   const router = inject(Router);
 
-  const isApiRequest = req.url.startsWith(environment.apiUrl);
+  const isApiRequest = isApiEndpoint(req.url);
   const token = authService.getToken();
 
   const authReq =
@@ -30,7 +35,8 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         !req.url.endsWith('/auth/login')
       ) {
         authService.clearSession();
-        if (!router.url.startsWith('/auth/login')) {
+        // Let authGuard handle redirect with returnUrl when /auth/me fails during route hydration
+        if (!req.url.endsWith('/auth/me') && !router.url.startsWith('/auth/login')) {
           void router.navigate(['/auth/login']);
         }
       }

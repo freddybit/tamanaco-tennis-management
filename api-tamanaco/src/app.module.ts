@@ -22,7 +22,13 @@ import { AuthModule } from './auth/auth.module';
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => {
         const dbUrl = configService.get<string>('DATABASE_URL') ?? '';
-        const isLocal = /localhost|127\.0\.0\.1/.test(dbUrl);
+        let isLocal = false;
+        try {
+          const hostname = new URL(dbUrl).hostname.toLowerCase();
+          isLocal = hostname === 'localhost' || hostname === '127.0.0.1';
+        } catch {
+          isLocal = false;
+        }
         return {
           type: 'postgres',
           url: dbUrl,

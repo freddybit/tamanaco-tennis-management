@@ -3,10 +3,12 @@ import { ActivatedRouteSnapshot, provideRouter, RouterStateSnapshot, UrlTree } f
 import { of, firstValueFrom, isObservable } from 'rxjs';
 import { AuthService } from '../../features/auth/services/auth.service';
 import { authGuard } from './auth.guard';
+import { guestGuard } from './guest.guard';
 import { permissionGuard } from './permission.guard';
 
-describe('Auth & Permission Guards (SPEC-015)', () => {
+describe('Auth, Guest & Permission Guards (SPEC-015)', () => {
   let mockAuthService: {
+    getToken: ReturnType<typeof vi.fn>;
     ensureSession: ReturnType<typeof vi.fn>;
     canAccessBackoffice: ReturnType<typeof vi.fn>;
     clearSession: ReturnType<typeof vi.fn>;
@@ -16,6 +18,7 @@ describe('Auth & Permission Guards (SPEC-015)', () => {
 
   beforeEach(() => {
     mockAuthService = {
+      getToken: vi.fn(),
       ensureSession: vi.fn(),
       canAccessBackoffice: vi.fn(),
       clearSession: vi.fn(),
@@ -58,6 +61,25 @@ describe('Auth & Permission Guards (SPEC-015)', () => {
     const result = isObservable(raw) ? await firstValueFrom(raw) : raw;
 
     expect(result).toBe(true);
+  });
+
+  it('guestGuard allows visitors without token and redirects authenticated backoffice users', async () => {
+    mockAuthService.getToken.mockReturnValue(null);
+    const anonResult = TestBed.runInInjectionContext(() =>
+      guestGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot),
+    );
+    expect(anonResult).toBe(true);
+
+    mockAuthService.getToken.mockReturnValue('valid.jwt');
+    mockAuthService.ensureSession.mockReturnValue(of(true));
+    mockAuthService.canAccessBackoffice.mockReturnValue(true);
+
+    const raw = TestBed.runInInjectionContext(() =>
+      guestGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot),
+    );
+    const authResult = isObservable(raw) ? await firstValueFrom(raw) : raw;
+    expect(authResult instanceof UrlTree).toBe(true);
+    expect((authResult as UrlTree).toString()).toBe('/backoffice/players');
   });
 
   it('permissionGuard blocks navigation when user lacks required route permissions', () => {

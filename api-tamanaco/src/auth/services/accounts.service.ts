@@ -126,6 +126,8 @@ export class AccountsService {
       throw new BadRequestException(`Roles no válidos: ${missing.join(', ')}`);
     }
 
+    const hashPassword = await this.authService.hashPassword(dto.password);
+
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
@@ -219,7 +221,6 @@ export class AccountsService {
         }
       }
 
-      const hashPassword = await this.authService.hashPassword(dto.password);
       const savedProfile = await profileRepo.save(
         profileRepo.create({
           hashPassword,
@@ -292,6 +293,8 @@ export class AccountsService {
         );
       }
     }
+
+    const hashPassword = await this.authService.hashPassword(dto.password);
 
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
