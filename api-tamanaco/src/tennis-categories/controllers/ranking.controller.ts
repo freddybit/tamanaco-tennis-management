@@ -1,36 +1,37 @@
-import { Body, Controller, Delete, Get, Param, Post } from "@nestjs/common";
-import { RankingService } from "../services/ranking.service";
-import type { CreateRankingDto } from "../dto/create-ranking.dto";
-import { Logger } from '@nestjs/common';
-
-const logger: Logger = new Logger('Bootstrap');
+import { Body, Controller, Delete, Get, Param, Post } from '@nestjs/common';
+import { RankingService } from '../services/ranking.service';
+import type { CreateRankingDto } from '../dto/create-ranking.dto';
+import { RequirePermissions } from '../../auth/decorators/require-permissions.decorator';
 
 @Controller('ranking')
 export class RankingController {
+  private readonly rankingService: RankingService;
 
-    private readonly rankingService: RankingService;
-    constructor(rankingService: RankingService) {
-        this.rankingService = rankingService;
-    }
+  constructor(rankingService: RankingService) {
+    this.rankingService = rankingService;
+  }
 
-    @Post()
-    async create(@Body() createRankingDto: CreateRankingDto) {
-        return await this.rankingService.create(createRankingDto);
-    }
+  @RequirePermissions('categories:create')
+  @Post()
+  async create(@Body() createRankingDto: CreateRankingDto) {
+    return await this.rankingService.create(createRankingDto);
+  }
 
-    @Get()
-    async findAll() {
-        return this.rankingService.findAll();
-    }
+  @RequirePermissions('categories:read')
+  @Get()
+  async findAll() {
+    return this.rankingService.findAll();
+  }
 
-    @Get(':id')
-    async findOne(@Param('id') id: string) {
-        return this.rankingService.findById(+id);
-    }
+  @RequirePermissions('categories:read')
+  @Get(':id')
+  async findOne(@Param('id') id: string) {
+    return this.rankingService.findById(+id);
+  }
 
-    @Delete(':id')
-    async remove(@Param('id') id: string) {
-        return this.rankingService.delete(+id);
-    }
-
-}           
+  @RequirePermissions('categories:delete')
+  @Delete(':id')
+  async remove(@Param('id') id: string) {
+    return this.rankingService.delete(+id);
+  }
+}

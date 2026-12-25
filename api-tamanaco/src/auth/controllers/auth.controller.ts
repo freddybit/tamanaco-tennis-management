@@ -6,13 +6,11 @@ import {
   HttpStatus,
   Post,
   UnauthorizedException,
-  UseGuards,
 } from '@nestjs/common';
 import { AuthService } from '../services/auth.service';
 import { LoginDto } from '../dto/login.dto';
 import { Public } from '../decorators/public.decorator';
 import { CurrentUser } from '../decorators/current-user.decorator';
-import { JwtAuthGuard } from '../guards/jwt-auth.guard';
 import type { AuthUserDto, LoginResponseDto } from '../interfaces/auth.interfaces';
 
 @Controller('auth')
@@ -26,7 +24,6 @@ export class AuthController {
     return this.authService.login(dto);
   }
 
-  @UseGuards(JwtAuthGuard)
   @Get('me')
   async getMe(@CurrentUser() user?: AuthUserDto): Promise<AuthUserDto> {
     if (!user) {
