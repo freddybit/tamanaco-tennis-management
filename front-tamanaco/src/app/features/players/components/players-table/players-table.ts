@@ -27,17 +27,19 @@ export class PlayersTable {
   readonly players = input.required<Player[]>();
 
   readonly dataPlayers = computed<PlayerTable[]>(() => {
-    return this.players().map((player: any) => {
+    return this.players().map((player) => {
       const rawDoc = player.identityDocument?.docNumber;
       const docNumber: number[] =
         rawDoc !== undefined && rawDoc !== null && rawDoc !== '' ? [Number(rawDoc)] : [];
       const categories: string[] = Array.isArray(player.playerTennisCategories)
         ? player.playerTennisCategories
-            .map((item: any) => item.tennisCategory?.categoryName)
-            .filter(Boolean)
+            .map((item) => item.tennisCategory?.categoryName)
+            .filter((name): name is string => Boolean(name))
         : [];
       const clubName: string[] = Array.isArray(player.playerClubs)
-        ? player.playerClubs.map((item: any) => item.club?.clubName).filter(Boolean)
+        ? player.playerClubs
+            .map((item) => item.club?.clubName)
+            .filter((name): name is string => Boolean(name))
         : [];
 
       return {
@@ -46,7 +48,9 @@ export class PlayersTable {
         secondName: player.secondName,
         firstLastname: player.firstLastname,
         secondLastname: player.secondLastname,
+        birthday: player.birthday,
         sex: player.sex,
+        photoOne: player.photoOne,
         docNumber,
         categories,
         clubName,
@@ -58,7 +62,7 @@ export class PlayersTable {
   readonly globalFilter = signal<string>('');
   readonly pagination = signal({
     pageIndex: 0,
-    pageSize: 7,
+    pageSize: 10,
   });
 
   readonly columns: ColumnDef<PlayerTable>[] = [

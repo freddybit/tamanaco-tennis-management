@@ -78,13 +78,13 @@
                 </ng-container>
               }
             </td>
-          } @empty {
-            <tr>
-              <td colspan="5" class="empty-message">
-                No se encontraron jugadores que coincidan con la búsqueda.
-              </td>
-            </tr>
           }
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="5" class="empty-message">
+            No se encontraron jugadores que coincidan con la búsqueda.
+          </td>
         </tr>
       }
     </tbody>
