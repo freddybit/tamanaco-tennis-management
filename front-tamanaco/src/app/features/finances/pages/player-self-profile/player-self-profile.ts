@@ -1,5 +1,5 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
-import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
+import { CurrencyPipe, DatePipe } from '@angular/common';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { FinancesService } from '../../services/finances.service';
@@ -13,6 +13,10 @@ import {
   getInitials,
   movementTypeLabel,
 } from '../../utils/finance-labels.util';
+import {
+  formatExchangeRate,
+  formatOriginalCurrency,
+} from '../../utils/currency-conversion.util';
 import {
   extractBlobErrorMessage,
   triggerBlobDownload,
@@ -28,7 +32,7 @@ import type {
 
 @Component({
   selector: 'app-player-self-profile',
-  imports: [CurrencyPipe, DatePipe, DecimalPipe, ReactiveFormsModule, BracketTreeSvg],
+  imports: [CurrencyPipe, DatePipe, ReactiveFormsModule, BracketTreeSvg],
   templateUrl: './player-self-profile.html',
   styleUrl: './player-self-profile.css',
 })
@@ -54,6 +58,8 @@ export class PlayerSelfProfile implements OnInit {
   readonly movementTypeLabel = movementTypeLabel;
   readonly getInitials = getInitials;
   readonly chargeProgressPercent = chargeProgressPercent;
+  readonly formatOriginalCurrency = formatOriginalCurrency;
+  readonly formatExchangeRate = formatExchangeRate;
 
   readonly dateFilterForm = new FormGroup({
     fromDate: new FormControl('', { nonNullable: true }),

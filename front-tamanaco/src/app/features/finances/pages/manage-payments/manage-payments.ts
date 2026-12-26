@@ -1,5 +1,5 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
-import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
+import { CurrencyPipe, DatePipe } from '@angular/common';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { finalize, forkJoin } from 'rxjs';
@@ -7,6 +7,13 @@ import { FinancesService } from '../../services/finances.service';
 import { AuthService } from '../../../auth/services/auth.service';
 import { FinancesNav } from '../../components/finances-nav/finances-nav';
 import { FinanceModal } from '../../components/finance-modal/finance-modal';
+import {
+  exchangeRateLabel,
+  formatExchangeRate,
+  formatOriginalCurrency,
+  originalAmountLabel,
+  previewUsdConversion,
+} from '../../utils/currency-conversion.util';
 import {
   extractBlobErrorMessage,
   triggerBlobDownload,
@@ -21,7 +28,7 @@ import type {
 
 @Component({
   selector: 'app-manage-payments',
-  imports: [RouterLink, ReactiveFormsModule, CurrencyPipe, DatePipe, DecimalPipe, FinancesNav, FinanceModal],
+  imports: [RouterLink, ReactiveFormsModule, CurrencyPipe, DatePipe, FinancesNav, FinanceModal],
   templateUrl: './manage-payments.html',
   styleUrl: './manage-payments.css',
 })
@@ -40,6 +47,10 @@ export class ManagePayments implements OnInit {
   readonly modalError = signal<string | null>(null);
   readonly successMessage = signal<string | null>(null);
   readonly showCreateModal = signal<boolean>(false);
+  readonly formatOriginalCurrency = formatOriginalCurrency;
+  readonly formatExchangeRate = formatExchangeRate;
+  readonly originalAmountLabel = originalAmountLabel;
+  readonly exchangeRateLabel = exchangeRateLabel;
 
   readonly filterForm = new FormGroup({
     accountKey: new FormControl('', { nonNullable: true }),
@@ -58,14 +69,14 @@ export class ManagePayments implements OnInit {
       nonNullable: true,
       validators: [Validators.required, Validators.min(1)],
     }),
-    paymentAmount: new FormControl<number>(0, {
+    badge: new FormControl<CurrencyBadge>('USD', { nonNullable: true }),
+    originalAmount: new FormControl<number>(0, {
       nonNullable: true,
       validators: [Validators.required, Validators.min(0.01), Validators.pattern(/^\d+(\.\d{1,2})?$/)],
     }),
-    badge: new FormControl<CurrencyBadge>('USD', { nonNullable: true }),
-    bolivarExchange: new FormControl<number>(1, {
+    bolivarExchange: new FormControl<number>({ value: 1, disabled: true }, {
       nonNullable: true,
-      validators: [Validators.required, Validators.min(0.01), Validators.pattern(/^\d+(\.\d{1,2})?$/)],
+      validators: [Validators.required, Validators.min(0.0001), Validators.pattern(/^\d+(\.\d{1,4})?$/)],
     }),
     transmitter: new FormControl('', {
       nonNullable: true,
@@ -81,13 +92,39 @@ export class ManagePayments implements OnInit {
     }),
   });
 
-  get vesEquivalent(): number | null {
+  get selectedBadge(): CurrencyBadge {
+    return this.paymentForm.controls.badge.value;
+  }
+
+  get convertedUsdPreview(): number | null {
     const raw = this.paymentForm.getRawValue();
-    if (raw.badge !== 'VES') return null;
-    const amount = Number(raw.paymentAmount);
-    const rate = Number(raw.bolivarExchange);
-    if (!Number.isFinite(amount) || !Number.isFinite(rate) || amount <= 0 || rate <= 0) return null;
-    return Number((amount * rate).toFixed(2));
+    return previewUsdConversion(
+      raw.originalAmount,
+      raw.badge,
+      raw.badge === 'USD' ? 1 : raw.bolivarExchange,
+    );
+  }
+
+  get isConvertedAmountTooLow(): boolean {
+    const preview = this.convertedUsdPreview;
+    return preview !== null && preview < 0.01;
+  }
+
+  private syncRateControlState(badge: CurrencyBadge, rate?: number): void {
+    const rateControl = this.paymentForm.controls.bolivarExchange;
+    if (badge === 'USD') {
+      rateControl.setValue(1, { emitEvent: false });
+      rateControl.disable({ emitEvent: false });
+    } else {
+      rateControl.enable({ emitEvent: false });
+      const nextRate = rate !== undefined ? rate : rateControl.value;
+      rateControl.setValue(nextRate === 1 ? 0 : nextRate, { emitEvent: false });
+    }
+  }
+
+  onBadgeChange(): void {
+    this.syncRateControlState(this.paymentForm.controls.badge.value);
+    this.modalError.set(null);
   }
 
   ngOnInit(): void {
@@ -185,13 +222,14 @@ export class ManagePayments implements OnInit {
     this.paymentForm.reset({
       account_accountKey: 0,
       paymentMethod_payMetKey: this.paymentMethods()[0]?.payMetKey ?? 0,
-      paymentAmount: 0,
       badge: 'USD',
+      originalAmount: 0,
       bolivarExchange: 1,
       transmitter: '',
       receptor: 'Club Tamanaco',
       paymentDate: new Date().toISOString().slice(0, 10),
     });
+    this.syncRateControlState('USD', 1);
     this.showCreateModal.set(true);
   }
 
@@ -207,19 +245,25 @@ export class ManagePayments implements OnInit {
 
     if (this.paymentForm.invalid) {
       this.paymentForm.markAllAsTouched();
-      this.modalError.set('Completa todos los campos obligatorios con montos válidos (máx. 2 decimales).');
+      this.modalError.set('Completa todos los campos obligatorios con montos válidos (máx. 2 dec. y tasa máx. 4 dec.).');
       return;
     }
 
     const raw = this.paymentForm.getRawValue();
+    const convertedUsd = this.convertedUsdPreview;
+    if (convertedUsd === null || convertedUsd < 0.01) {
+      this.modalError.set('El monto convertido a USD debe ser al menos $0.01.');
+      return;
+    }
+
     this.isSubmitting.set(true);
     this.financesService
       .createPayment({
         account_accountKey: Number(raw.account_accountKey),
         paymentMethod_payMetKey: Number(raw.paymentMethod_payMetKey),
-        paymentAmount: Number(raw.paymentAmount),
+        originalAmount: Number(raw.originalAmount),
         badge: raw.badge,
-        bolivarExchange: Number(raw.bolivarExchange),
+        bolivarExchange: raw.badge === 'USD' ? 1 : Number(raw.bolivarExchange),
         transmitter: raw.transmitter.trim(),
         receptor: raw.receptor.trim(),
         paymentDate: new Date(`${raw.paymentDate}T12:00:00Z`).toISOString(),

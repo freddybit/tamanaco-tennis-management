@@ -92,6 +92,7 @@ describe('PlayerSelfProfile (SPEC-018 & SPEC-025)', () => {
             {
               paymentKey: 1,
               paymentAmount: 30,
+              originalAmount: 1575,
               paymentDate: '2026-12-01T00:00:00Z',
               bolivarExchange: 52.5,
               vesEquivalent: 1575,
@@ -201,6 +202,8 @@ describe('PlayerSelfProfile (SPEC-018 & SPEC-025)', () => {
     fixture.detectChanges();
     expect(el.textContent).toContain('Pago Móvil');
     expect(el.textContent).toContain('Bs. 1,575.00');
+    expect(el.textContent).toContain('52.5000');
+    expect(el.textContent).toContain('$30.00');
   });
 
   it('applies date filter and downloads own statement without playerKey/accountKey', () => {

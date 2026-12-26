@@ -204,8 +204,9 @@
             <tr>
               <th>Fecha</th>
               <th>Método</th>
-              <th>Monto (USD)</th>
+              <th>Monto Recibido</th>
               <th>Divisa / Tasa</th>
+              <th>Monto Contable (USD)</th>
               <th>Imputaciones</th>
               <th>Saldo a favor</th>
             </tr>
@@ -215,13 +216,11 @@
               <tr>
                 <td>{{ p.paymentDate | date: 'dd/MM/yyyy' }}</td>
                 <td>{{ p.paymentMethodName || '—' }}</td>
-                <td class="money positive">{{ p.paymentAmount | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
+                <td class="money">{{ formatOriginalCurrency(p.originalAmount, p.badge) }}</td>
                 <td>
-                  <strong>{{ p.badge }}</strong> · tasa {{ p.bolivarExchange }}
-                  @if (p.badge === 'VES' && p.vesEquivalent != null) {
-                    <div class="alloc-line">Bs. {{ p.vesEquivalent | number: '1.2-2' }}</div>
-                  }
+                  <strong>{{ p.badge }}</strong> · tasa {{ formatExchangeRate(p.bolivarExchange, p.badge) }}
                 </td>
+                <td class="money positive">{{ p.paymentAmount | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
                 <td>
                   @for (a of p.allocations; track a.paymentAllocationKey) {
                     <div class="alloc-line">{{ a.chargeDescription || ('Cargo #' + a.charge_chargeKey) }}: {{ a.amountApplied | currency: 'USD' : 'symbol' : '1.2-2' }}</div>
@@ -232,7 +231,7 @@
                 <td class="money positive">{{ p.unallocatedAmount > 0 ? (p.unallocatedAmount | currency: 'USD' : 'symbol' : '1.2-2') : '—' }}</td>
               </tr>
             } @empty {
-              <tr><td colspan="6" class="empty">Aún no registras pagos en el período seleccionado.</td></tr>
+              <tr><td colspan="7" class="empty">Aún no registras pagos en el período seleccionado.</td></tr>
             }
           </tbody>
         </table>

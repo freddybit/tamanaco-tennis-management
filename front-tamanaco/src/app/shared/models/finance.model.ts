@@ -42,6 +42,7 @@ export interface PaymentAllocationSummary {
   charge_chargeKey: number;
   paymentDate?: string;
   badge?: string;
+  originalAmount?: number;
   bolivarExchange?: number;
   paymentMethodName?: string | null;
   chargeDescription?: string | null;
@@ -72,6 +73,7 @@ export interface ChargeDetail {
 export interface PaymentDetail {
   paymentKey: number;
   paymentAmount: number;
+  originalAmount: number;
   paymentDate: string;
   bolivarExchange: number;
   vesEquivalent?: number | null;
@@ -233,8 +235,8 @@ export interface PaymentAllocationInput {
 export interface CreatePaymentPayload {
   account_accountKey: number;
   paymentMethod_payMetKey: number;
-  paymentAmount: number;
-  bolivarExchange: number;
+  originalAmount: number;
+  bolivarExchange?: number;
   badge: CurrencyBadge;
   transmitter: string;
   receptor: string;
