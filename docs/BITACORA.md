@@ -35,6 +35,12 @@
     - `AccountDetails`: los formularios **Generar cargo**, **Registrar / Editar pago** y **Ajustar cuenta** pasaron a `FinanceModal`; se agregó cálculo en vivo de equivalente en `Bs.` cuando `badge === 'VES'` y resumen en vivo de imputación manual / saldo a favor.
     - `ManagePayments`: **Registrar pago** ahora abre `FinanceModal` con validación, guarda `isSubmitting` y preview en vivo en `Bs.`.
   - **Pulido visual**: paleta unificada Royal Navy/Blue en `ManageFinances` (KPIs con íconos SVG y hover), `FinancesPlayerTable` (avatar de iniciales, píldoras de saldo, punto indicador de estado), `AccountDetails` y `PlayerSelfProfile` (hero con gradiente, banner de salud financiera, etiquetas en español y barras de progreso).
+  - **Unificación visual global (Auth, Layout, Jugadores y Torneos)**:
+    - `styles.css`: tokens unificados Club Tamanaco (`--primary`, `--primary-hover`, `--text-main`, `--text-muted`, `--border-color`, `--bg-surface`, `--bg-app`, `--radius-sm/md`).
+    - `backoffice-layout`, `backoffice-sidebar`, `backoffice-footer` (reemplazado scaffold `works!`), `auth-header` y `auth-footer` modernizados con estética cohesiva y responsiva.
+    - `Login`: tarjeta responsiva con fondo radial suave, inputs con focus ring azul y botón primario con gradiente Royal Navy → Royal Blue.
+    - `Players` (`ManagePlayers` con KPIs + RBAC `players:create`, `PlayersTable` con avatares/fotos + chips + acciones tintadas, `DetailsPlayer` con hero gradient + mini-tarjetas de estadísticas + enlace destacado a finanzas, `CreatePlayers`/`PlayerCreateForm`/`FormField`/`SelectField` sin acentos verdes heredados).
+    - `Tournaments` (`TournamentsService` + `ManageTournaments` conectado a `GET /tournaments` eliminando restos rotos de plantilla `roles-section` / `/admin/roles/create`).
   - **Pruebas**: agregado `manage-products.spec.ts` verificando creación y edición vía modal.
 - **Verificación y SQA**: `tsc -p tsconfig.app.json --noEmit` (0 errores), `ng build --configuration development` (0 errores, 0 warnings, 3 rutas prerenderizadas), Vitest **`12/12` suites, `34/34` tests PASSED**.
 - **Pendientes / Bloqueos**: Pendiente revisión del usuario para abrir y mergear PR de `feat/finances-ui-modals-ux` hacia `dev`.

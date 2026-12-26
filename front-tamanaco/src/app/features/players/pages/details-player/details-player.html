@@ -2,9 +2,11 @@
   <header class="detail-topbar">
     <a routerLink="/backoffice/players" class="btn-back">← Volver al listado</a>
     @if (player(); as p) {
-      <a [routerLink]="['/backoffice/players', p.profileKey, 'edit']" class="btn-edit">
-        Editar jugador
-      </a>
+      @if (authService.hasPermission('players:update')) {
+        <a [routerLink]="['/backoffice/players', p.profileKey, 'edit']" class="btn-edit">
+          Editar jugador
+        </a>
+      }
     }
   </header>
 
@@ -16,33 +18,43 @@
     <section class="state-card state-error" role="alert">
       <p>{{ errorMessage() }}</p>
       <div class="state-actions">
-        <button type="button" (click)="loadPlayer()">Reintentar</button>
-        <a routerLink="/backoffice/players">Volver a jugadores</a>
+        <button type="button" class="btn-retry" (click)="loadPlayer()">Reintentar</button>
+        <a routerLink="/backoffice/players" class="btn-back">Volver a jugadores</a>
       </div>
     </section>
   } @else if (player(); as p) {
-    <section class="profile-header">
-      @if (p.photoOne) {
-        <img [src]="p.photoOne" [alt]="'Foto de ' + fullName()" class="profile-avatar" />
-      } @else {
-        <div class="profile-avatar avatar-fallback" aria-label="Sin fotografía">
-          {{ initials() }}
-        </div>
-      }
+    <section class="profile-hero">
+      <div class="hero-left">
+        @if (p.photoOne) {
+          <img [src]="p.photoOne" [alt]="'Foto de ' + fullName()" class="profile-avatar" />
+        } @else {
+          <div class="profile-avatar avatar-fallback" aria-label="Sin fotografía">
+            {{ initials() }}
+          </div>
+        }
 
-      <div class="profile-identity">
-        <h1>{{ fullName() }}</h1>
-        <p class="subtitle">
-          @if (p.identityDocument) {
-            <span>{{ p.identityDocument.type }}-{{ p.identityDocument.docNumber }}</span>
-          } @else {
-            <span>Sin documento registrado</span>
-          }
-          @if (latestStatus(); as statusName) {
-            <span class="status-badge">{{ statusName }}</span>
-          }
-        </p>
+        <div class="profile-identity">
+          <p class="eyebrow">Ficha Deportiva · Club Tamanaco</p>
+          <h1>{{ fullName() }}</h1>
+          <p class="subtitle">
+            @if (p.identityDocument) {
+              <span>{{ p.identityDocument.type }}-{{ p.identityDocument.docNumber }}</span>
+            } @else {
+              <span>Sin documento registrado</span>
+            }
+          </p>
+        </div>
       </div>
+
+      @if (latestStatus(); as statusName) {
+        <span
+          class="status-badge"
+          [class.status-ok]="statusName === 'Al día'"
+          [class.status-delinquent]="statusName === 'Moroso'"
+        >
+          {{ statusName }}
+        </span>
+      }
     </section>
 
     <div class="detail-grid">
@@ -93,11 +105,11 @@
         <h2>Clubes y Categorías</h2>
         <h3>Clubes afiliados</h3>
         @if (p.playerClubs && p.playerClubs.length > 0) {
-          <ul>
+          <div class="chips">
             @for (pc of p.playerClubs; track pc.playerClubKey) {
-              <li>{{ pc.club?.clubName || ('Club #' + pc.Club_clubKey) }}</li>
+              <span class="chip chip-slate">{{ pc.club?.clubName || ('Club #' + pc.Club_clubKey) }}</span>
             }
-          </ul>
+          </div>
         } @else {
           <p class="muted">Sin clubes asignados</p>
         }
@@ -108,10 +120,10 @@
             @for (ptc of p.playerTennisCategories; track ptc.plaTenCatKey) {
               <li>
                 @if (ptc.tennisCategory?.ranking?.name) {
-                  {{ ptc.tennisCategory?.ranking?.name }} —
+                  <strong>{{ ptc.tennisCategory?.ranking?.name }}</strong> —
                 }
                 {{ ptc.tennisCategory?.categoryName || ('Categoría #' + ptc.tennisCategory_catKey) }}
-                — Posición: #{{ ptc.rankingPosition }}
+                <span class="rank-pill">#{{ ptc.rankingPosition }}</span>
               </li>
             }
           </ul>
@@ -127,11 +139,13 @@
             <dt>Nº de cuenta</dt>
             <dd>#{{ acc.accountNumber }} ({{ acc.statusAccount }})</dd>
             <dt>Saldo</dt>
-            <dd>{{ acc.balance }} {{ acc.currency }}</dd>
+            <dd [class.neg]="acc.balance < 0" [class.pos]="acc.balance > 0">
+              <strong>{{ acc.balance }} {{ acc.currency }}</strong>
+            </dd>
           </dl>
           @if (authService.hasPermission('payments:read')) {
-            <a [routerLink]="['/backoffice/finances/accounts', acc.accountKey]" class="btn-edit">
-              Ver estado de cuenta
+            <a [routerLink]="['/backoffice/finances/accounts', acc.accountKey]" class="btn-finance">
+              Ver estado de cuenta →
             </a>
           }
         } @else {
@@ -139,14 +153,13 @@
         }
 
         @if (p.stats; as st) {
-          <dl>
-            <dt>Partidos (J / G / P)</dt>
-            <dd>{{ st.matchesPlayed }} / {{ st.matchesWon }} / {{ st.matchesLost }}</dd>
-            <dt>Sets (G / P)</dt>
-            <dd>{{ st.setsWon }} / {{ st.setsLost }}</dd>
-            <dt>Games (G / P)</dt>
-            <dd>{{ st.gamesWon }} / {{ st.gamesLost }}</dd>
-          </dl>
+          <div class="stats-row">
+            <div><span class="stat-num">{{ st.matchesPlayed }}</span><span class="stat-lbl">Jugados</span></div>
+            <div><span class="stat-num">{{ st.matchesWon }}</span><span class="stat-lbl">Ganados</span></div>
+            <div><span class="stat-num">{{ st.matchesLost }}</span><span class="stat-lbl">Perdidos</span></div>
+            <div><span class="stat-num">{{ st.setsWon }}-{{ st.setsLost }}</span><span class="stat-lbl">Sets</span></div>
+            <div><span class="stat-num">{{ st.gamesWon }}-{{ st.gamesLost }}</span><span class="stat-lbl">Games</span></div>
+          </div>
         } @else {
           <p class="muted">Sin estadísticas registradas</p>
         }

@@ -21,7 +21,6 @@ import { Router } from '@angular/router';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PlayersTable {
-
   readonly router = inject(Router);
 
   readonly players = input.required<Player[]>();
@@ -61,19 +60,13 @@ export class PlayersTable {
 
   readonly sorting = signal<SortingState>([]);
   readonly globalFilter = signal<string>('');
-  readonly pagination = signal({
-    pageIndex: 0,
-    pageSize: 10,
-  });
+  readonly pagination = signal({ pageIndex: 0, pageSize: 10 });
 
   readonly columns: ColumnDef<PlayerTable>[] = [
     {
       accessorKey: 'firstName',
       header: 'Nombre',
-      cell: (info) => {
-        const row = info.row.original;
-        return `${row.firstName} ${row.secondName || ''} ${row.firstLastname} ${row.secondLastname || ''}`.trim();
-      },
+      cell: (info) => this.fullName(info.row.original),
     },
     {
       accessorKey: 'docNumber',
@@ -134,14 +127,24 @@ export class PlayersTable {
     getPaginationRowModel: getPaginationRowModel(),
   }));
 
+  fullName(row: PlayerTable): string {
+    return `${row.firstName} ${row.secondName || ''} ${row.firstLastname} ${row.secondLastname || ''}`
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  initials(row: PlayerTable): string {
+    return `${row.firstName?.[0] ?? ''}${row.firstLastname?.[0] ?? ''}`.toUpperCase() || 'CT';
+  }
+
   onSearch(event: Event): void {
     const input = event.target as HTMLInputElement;
     this.table.setGlobalFilter(input.value);
   }
 
   sortIndicator(sortDirection: false | 'asc' | 'desc'): string | null {
-    if (sortDirection === 'asc') return ' 🔼';
-    if (sortDirection === 'desc') return ' 🔽';
+    if (sortDirection === 'asc') return ' ▲';
+    if (sortDirection === 'desc') return ' ▼';
     return null;
   }
 

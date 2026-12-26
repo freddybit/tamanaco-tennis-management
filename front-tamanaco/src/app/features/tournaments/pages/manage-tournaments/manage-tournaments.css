@@ -1,322 +1,94 @@
-article {
-  padding: 2rem;
+:host { display: block; width: 100%; }
+
+.tournaments-page {
   display: flex;
   flex-direction: column;
-  gap: 5rem;
+  gap: 1.15rem;
+  padding: 0.25rem 0.5rem 2rem;
 }
 
-.header-section {
+.page-header {
   display: flex;
-  flex-direction: row;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.header-section div {
-  max-width: 60%;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.header-section div h2 {
-  margin: 0;
-  font-size: 2.8rem;
-}
-
-.header-section div p {
-  margin: 0;
-  font-size: 1.5rem;
-}
-
-.header-section a {
-  width: 50%;
-  max-width: 200px;
-  height: 40px;
-  padding: 0.5rem 1rem;
-  background-color: var(--main-color);
-  color: white;
-  border: none;
-  border-radius: 1rem;
-  cursor: pointer;
-  font-size: 1.5rem;
-  font-weight: 450;
-  align-content: center;
-  justify-items: center;
-  text-align: center;
-  text-decoration: none;
-  /* Añadido para quitar subrayado de los links */
-}
-
-.header-section a:hover {
-  background-color: #0050fc;
-  transition: background-color 0.3s ease;
-}
-
-.roles-section {
-  display: flex;
-  flex-direction: row;
   flex-wrap: wrap;
-  gap: 5rem;
-}
-
-.role-card {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  min-height: 200px;
-  /* Cambiado a min-height para flexibilidad */
-  width: 300px;
-  border-radius: 1rem;
-  padding: 2.5rem;
-  margin-bottom: 16px;
-  box-shadow: 1px 3px 10px rgba(0, 0, 0, 0.288);
-  box-sizing: border-box;
-  /* Asegura que el padding no desborde el width */
-}
-
-.role-header {
-  display: flex;
-  flex-direction: row;
-  gap: 1rem;
-  align-items: center;
   justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  background: linear-gradient(135deg, #ffffff 0%, #f7f7ff 100%);
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 1.35rem 1.5rem;
+  box-shadow: 0 2px 8px rgba(4, 17, 98, 0.04);
+}
+
+.page-header h1 { margin: 0; font-size: 1.65rem; color: var(--deep-color, #041162); }
+.subtitle { margin: 0.25rem 0 0; color: #64748b; font-size: 0.9rem; }
+
+.count-pill {
+  padding: 0.35rem 0.85rem;
+  border-radius: 9999px;
+  background: var(--background-color, #f7f7ff);
+  border: 1px solid #e0e7ff;
+  color: var(--deep-color, #041162);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.search-box { position: relative; display: flex; align-items: center; max-width: 420px; }
+.search-box svg { position: absolute; left: 0.8rem; color: #64748b; pointer-events: none; }
+.search-box input {
   width: 100%;
-  /* Asegura que tome todo el ancho */
+  padding: 0.6rem 0.85rem 0.6rem 2.3rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  font-size: 0.9rem;
+  background: #ffffff;
 }
+.search-box input:focus { outline: none; border-color: var(--btn-color, #1c47c6); box-shadow: 0 0 0 3px rgba(28, 71, 198, 0.12); }
 
-.role-info {
-  display: flex;
-  flex-direction: row;
+.tournaments-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
   gap: 1rem;
-  justify-content: flex-start;
-  /* Mejor alineado a la izquierda */
-  align-items: center;
-  flex: 1;
-  /* Permite que ocupe todo el espacio sobrante */
-  min-width: 0;
-  /* EL TRUCO: Le dice a flexbox que permita encoger su contenido y hacer wrap */
 }
 
-.role-header h3 {
-  margin: 0;
-  font-size: 2rem;
-  white-space: normal;
-  /* Permite que el texto baje a la siguiente línea */
-  overflow-wrap: break-word;
-  /* Corta la palabra si es más larga que el contenedor */
-  word-break: break-word;
-  line-height: 1.2;
-  /* Mejora la lectura cuando el texto ocupa 2 líneas */
-}
-
-.role-actions {
+.tour-card {
   display: flex;
-  flex-direction: row;
-  gap: 0.5rem;
-  justify-content: flex-end;
+  flex-direction: column;
+  gap: 0.85rem;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 1.3rem 1.4rem;
+  box-shadow: 0 2px 8px rgba(4, 17, 98, 0.04);
+  transition: transform 150ms ease, box-shadow 150ms ease, border-color 150ms ease;
+}
+
+.tour-card:hover {
+  transform: translateY(-2px);
+  border-color: #c7d2fe;
+  box-shadow: 0 10px 22px rgba(4, 17, 98, 0.08);
+}
+
+.tour-head { display: flex; align-items: flex-start; gap: 0.8rem; }
+.trophy-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--deep-color, #041162), var(--btn-color, #1c47c6));
+  color: #ffffff;
+  display: flex;
   align-items: center;
+  justify-content: center;
   flex-shrink: 0;
-  /* EVITA QUE LOS BOTONES SE APLASTEN cuando el título es muy largo */
 }
 
-svg {
-  width: 24px;
-  height: 24px;
-}
+.tour-head h2 { margin: 0; font-size: 1.08rem; color: var(--deep-color, #041162); line-height: 1.25; }
+.cat-pill { display: inline-block; margin-top: 0.3rem; padding: 0.16rem 0.55rem; border-radius: 9999px; background: #eef2ff; color: var(--btn-color, #1c47c6); font-size: 0.74rem; font-weight: 600; }
+.tour-desc { margin: 0; font-size: 0.88rem; color: #475569; line-height: 1.45; flex: 1; }
+.tour-meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; padding-top: 0.75rem; border-top: 1px solid #f1f5f9; font-size: 0.8rem; color: #64748b; }
+.tour-meta strong { color: #334155; }
 
-.edit-btn,
-.delete-btn {
-  width: 35px;
-  height: 35px;
-  background-color: var(--main-color);
-  color: white;
-  border: none;
-  border-radius: 1rem;
-  cursor: pointer;
-  display: flex;
-  /* Mejorado para centrar el icono */
-  justify-content: center;
-  align-items: center;
-}
-
-.edit-btn:hover {
-  background-color: #0050fc;
-  transition: background-color 0.3s ease;
-}
-
-.delete-btn:hover {
-  background-color: #a50000;
-  transition: background-color 0.3s ease;
-}
-
-.role-icon {
-  padding: 0.5rem;
-  width: 45px;
-  height: 45px;
-  border-radius: 1rem;
-  display: flex;
-  /* Mejorado para centrar contenido */
-  justify-content: center;
-  align-items: center;
-  background-color: var(--main-color);
-  box-sizing: border-box;
-}
-
-.role-permissions {
-  display: flex;
-  flex-direction: column;
-  gap: 1.2rem;
-  border-top: 1px solid #ccc;
-  padding-top: 1rem;
-}
-
-.role-permissions h4 {
-  margin: 0;
-  font-size: 1.5rem;
-  color: var(--main-color);
-  display: flex;
-  flex-direction: row;
-  gap: 0.5rem;
-  align-items: center;
-}
-
-.permission-section {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  gap: 1rem;
-}
-
-.permission-item {
-  width: fit-content;
-  padding: 0.5rem 1rem;
-  /* Ajustado el padding */
-  background-color: #0050fc4f;
-  border-radius: 2rem;
-  font-size: 1.1rem;
-  /* Reducido un poco para que quepan mejor */
-  font-weight: 500;
-  margin: 0;
-}
-
-.create-role-card {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  text-align: center;
-  gap: 1rem;
-  min-height: 200px;
-  /* Cambiado a min-height */
-  width: 300px;
-  border: 2px dashed var(--main-color);
-  border-radius: 1rem;
-  padding: 2.5rem;
-  margin-bottom: 16px;
-  box-sizing: border-box;
-  text-decoration: none;
-  background-color: #f1f1f1;
-  cursor: pointer;
-}
-
-.create-role-card:hover {
-  background-color: #e1e1e1;
-  transition: background-color 0.3s ease;
-}
-
-.create-role-card svg {
-  width: 40px;
-  height: 40px;
-  padding: 0.5rem;
-  background-color: #0011ff33;
-  border-radius: 1rem;
-  fill: var(--main-color);
-  box-sizing: border-box;
-}
-
-.create-role-card h3 {
-  margin: 0;
-  font-size: 1.8rem;
-  color: var(--main-color);
-}
-
-.create-role-card p {
-  margin: 0;
-  font-size: 1.2rem;
-  color: #333;
-}
-
-
-/* =========================================================================
-   MEDIA QUERIES - RESPONSIVE DESIGN PARA MÓVILES Y TABLETS
-   ========================================================================= */
-
-@media (max-width: 1024px) {
-  .roles-section {
-    gap: 3rem;
-    justify-content: center;
-    /* Centra las tarjetas en tablets */
-  }
-}
-
-@media (max-width: 768px) {
-  article {
-    padding: 1.5rem;
-    gap: 3rem;
-  }
-
-  /* El header ahora apilará título/texto arriba y botón abajo */
-  .header-section {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 1.5rem;
-  }
-
-  /* Los textos ocupan todo el ancho */
-  .header-section div {
-    max-width: 100%;
-  }
-
-  /* Ajustamos el tamaño de los títulos para móvil */
-  .header-section div h2 {
-    font-size: 2.2rem;
-  }
-
-  .header-section div p {
-    font-size: 1.2rem;
-  }
-
-  /* El botón ocupa todo el ancho disponible */
-  .header-section a {
-    width: 100%;
-    max-width: 100%;
-    font-size: 1.3rem;
-  }
-
-  .roles-section {
-    gap: 2rem;
-  }
-
-  /* Las tarjetas ahora son fluidas (se expanden al ancho del teléfono) */
-  .role-card,
-  .create-role-card {
-    width: 100%;
-    padding: 1.5rem;
-    height: auto;
-  }
-}
-
-@media (max-width: 480px) {
-  .role-header {
-    flex-direction: column;
-    /* Apila icono+titulo arriba, botones abajo en celulares muy pequeños */
-    align-items: flex-start;
-    gap: 1.5rem;
-  }
-
-  .role-actions {
-    width: 100%;
-    justify-content: flex-start;
-  }
-}
+.state-card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 2rem; text-align: center; color: #64748b; }
+.empty-grid { grid-column: 1 / -1; }
+.error-banner { display: flex; justify-content: space-between; align-items: center; background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; border-radius: 10px; padding: 0.8rem 1rem; }
+.btn-retry { padding: 0.32rem 0.72rem; border: 1px solid #fca5a5; border-radius: 6px; background: #ffffff; color: #991b1b; font-weight: 600; cursor: pointer; }
