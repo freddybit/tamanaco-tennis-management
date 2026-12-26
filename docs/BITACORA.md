@@ -21,6 +21,42 @@
 
 ---
 
+## 2026-12-25 — [DESIGN-019..022] Diseño Técnico y ADR-0003 del Módulo de Torneos (Pendiente Gate 2)
+- **Equipo / Fase**: Equipo 2 — Diseño y Arquitectura (`team-2-design`)
+- **Rama / PR**: `dev` (documentación de diseño antes de Gate 2)
+- **Spec / Diseño**: `docs/specs/SPEC-019-.../design.md`, `docs/specs/SPEC-020-.../design.md`, `docs/specs/SPEC-021-.../design.md`, `docs/specs/SPEC-022-.../design.md`, `docs/adr/0003-tournaments-dag-engine-and-bracket-architecture.md`
+- **Cambios realizados**:
+  - **ADR-0003**: documentadas las decisiones clave del módulo de Torneos (modelo DAG unificado con `TournamentStage` recursiva + `TournamentStageLink` + punteros `Match.nextWinnerMatchKey`/`nextLoserMatchKey` + `stageConfig` JSONB; 3 modos `AUTO`/`SEMI_MANUAL`/`MANUAL` + DFS anti-ciclos; split financiero 50/50 en Dobles con `Charge_Participation_Account_UQ` + `FinancesLedgerService` exportado + lock ordenado `accountKey ASC`; renderizador nativo **Bracket SVG** reutilizable entre backoffice y `/my-profile`).
+  - **Diseño `SPEC-019`**: esquema resultante de **39 tablas** (`+1`: `TournamentStageLink`), **56 FKs** (`+5`), `MatchStatus_StatusName_UQ` + semilla idempotente `sql/insert-match-statuses.sql`, permiso `tournaments:read_self` en `sql/insert-rbac.sql` (**26 permisos** totales: `ADMIN`=26, `STAFF`=15, `PLAYER`=3), ajuste de compatibilidad en `ChargesService`/`AccountRepository`/`PaymentsModule` y CRUD + inscripciones Singles/Dobles con cargo automático y alerta `Moroso` no bloqueante.
+  - **Diseño `SPEC-020`**: `StageConfigDto` tipado, 16 endpoints en `StagesController`, validación DAG DFS anti-ciclos, algoritmos de distribución serpentina Round-Robin (1/2 vueltas), bracket estándar potencia de 2 con *byes* óptimos, 3er puesto, doble eliminación/consolación y rondas Suizas, más entradas directas (`RANKING_BYE`/`WILDCARD`) y `swap`.
+  - **Diseño `SPEC-021`**: `MatchesController`, `StandingsService` (criterios configurables + mini-tabla H2H + mejores 2dos/3ros normalizados + `isTied`), `ProgressionService` (propagación/reversión transaccional con guarda `409` si el partido siguiente ya se jugó) y `GET /tournaments/my-tournaments` declarado antes de `/:id` para evitar colisión de ruta.
+  - **Diseño `SPEC-022`**: ruta `/backoffice/tournaments/:id` (`RenderMode.Client`), `TournamentWorkspace` (4 pestañas), `InscriptionModal` (preview 50/50 + alerta `Moroso`), `StagePipelineMap` (DAG SVG), `GroupsBoard` (tablas/matriz/swap/configurador de desempates), `BracketTreeSvg` + `bracket-layout.util.ts` (zoom/pan, conectores ganador/consolación, `readOnly` reutilizado en `/my-profile` → **Mis Torneos**), `MatchResultModal` y presupuestos CSS `<4kB`.
+  - **Specs & Notion**: Gate 1 marcado como aprobado en los 4 `spec.md`; las 5 fichas (`TMN-4` y `SPEC-019..022`) actualizadas a `Pendiente Gate 2` en Notion.
+- **Decisiones tomadas**: ejecutar la implementación en 1 rama feature (`feature/SPEC-019-022-tournaments-engine`) desde `dev` con commits trazables por spec (`SPEC-019` → `SPEC-020` → `SPEC-021` → `SPEC-022`), seguido de Verificadores paralelos (`verify_implementation.py`) y SQA (`run_sqa_pipeline.py`).
+- **Verificación y SQA**: contratos verificados contra `sql/create.sql`, `sql/alter.sql`, `sql/drop.sql`, `verify-schema-sync.js`, `Charge`, `FinancesLedgerService`, `ChargesService`, `AccountRepository`, `PaymentsModule`, `app.routes.ts` y `app.routes.server.ts`.
+- **Pendientes / Bloqueos**: **Esperando aprobación humana de Gate 2** antes de iniciar Equipo 3 (Implementación + Verificadores + SQA).
+
+---
+
+## 2026-12-25 — [SPEC-019..022] Análisis de Requisitos del Módulo de Torneos (Pendiente Gate 1)
+- **Equipo / Fase**: Equipo 1 — Análisis de Requisitos (`team-1-requirements`)
+- **Rama / PR**: `dev` (documentación de specs antes de Gate 1; PR #5 de UI/overflow ya mergeado en `87455f6`)
+- **Spec / Diseño**: `docs/specs/SPEC-019-tournaments-schema-inscriptions-and-finance-charges/spec.md`, `docs/specs/SPEC-020-tournament-engine-stages-groups-brackets-and-byes/spec.md`, `docs/specs/SPEC-021-match-scoring-standings-and-auto-progression/spec.md`, `docs/specs/SPEC-022-frontend-tournaments-workspace-and-bracket-ui/spec.md`
+- **Cambios realizados**:
+  - **Notion**: creadas 4 fichas (`SPEC-019`..`SPEC-022`) en *Requisitos y Prototipos por Módulo* (`Módulo: Torneos`, `Prioridad: Alta`, `Estado: Pendiente Gate 1`) y actualizada la ficha maestra *Prototipo Torneos* (`TMN-4`) con las 6 decisiones confirmadas y enlaces nativos a las 4 specs.
+  - **Git (`docs/specs/`)**: redactados los 4 contratos espejo `spec.md` con reglas de negocio, permisos RBAC y criterios de aceptación *Given / When / Then*.
+- **Decisiones tomadas** (confirmadas con Product Owner):
+  - **Alcance**: incluir carga de resultados (`Set`, tie-break, super tie-break, WO, retiro, `RecordStatusMatch`) y avance automático en llaves/tablas; diferir canchas (`PitchMatch`) y recálculo de `Stats` globales al bloque posterior de Partidos.
+  - **Motor universal DAG**: fases encadenables en grafo acíclico dirigido con 3 modos independientes por fase (`AUTO`, `SEMI_MANUAL`, `MANUAL`). Plantillas día 1: Grupos Round-Robin (1/2 vueltas), Eliminación Directa (+ 3er puesto opcional), Consolación / Doble Eliminación, Sistema Suizo, Qualy → Cuadro Principal y Personalizado / Libre.
+  - **Siembra, *Byes* y saltos de fase**: ranking base desde `PlayerTennisCategory.rankingPosition` (Dobles: suma/promedio o manual) con *override* total para *seeds*, *wildcards* y entradas directas a cualquier fase/ronda.
+  - **Grupos y desempates**: 100% configurables por el organizador en `stageConfig` (`JSONB`): puntos, orden de desempates, H2H, resolución manual, cupos por grupo y mejores 2dos/3ros.
+  - **Inscripciones e integración con Finanzas**: cargo **automático** vía `FinancesLedgerService` (`100%` en Singles; **50/50 exacto en centavos en Dobles**, centavo sobrante al Jugador 1, reemplazando `Charge_Participation_UQ` por `Charge_Participation_Account_UQ`); alerta visual **no bloqueante** para jugadores `Moroso`.
+  - **UI y RBAC**: Workspace visual (`/backoffice/tournaments/:id`) con Mapa de Fases (Pipeline/DAG), Tablas/Matrices de Grupos y Árbol de Llaves **Bracket SVG** interactivo (zoom/pan). Nuevo permiso `tournaments:read_self` (26 permisos totales en `sql/insert-rbac.sql`) para vista **Mis Torneos** en solo lectura dentro de `/my-profile` para `PLAYER`.
+- **Verificación y SQA**: 4/4 fichas creadas en Notion, ficha maestra `TMN-4` actualizada y 4/4 contratos `spec.md` sincronizados bidireccionalmente.
+- **Pendientes / Bloqueos**: **Esperando aprobación humana de Gate 1** sobre `SPEC-019`, `SPEC-020`, `SPEC-021` y `SPEC-022` antes de pasar a Equipo 2 (Diseño Técnico + ADR). (Nota menor: la propiedad `"Spec en Git"` en Notion sigue omitida al crear vía MCP por validación de nombre con espacios; la ruta exacta consta en el cuerpo de cada ficha.)
+
+---
+
 ## 2026-12-25 — [UI-OVERFLOW] Corrección de Desbordamiento Visual y Responsivo en Frontend
 - **Equipo / Fase**: Equipo 3 — Implementación Frontend (`front-tamanaco/`)
 - **Rama / PR**: `feat/finances-ui-modals-ux`
