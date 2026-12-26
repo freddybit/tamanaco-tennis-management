@@ -5,6 +5,11 @@ import { TournamentsService } from './services/tournaments.service';
 import { ParticipationsService } from './services/participations.service';
 import { TournamentsController } from './controllers/tournaments.controller';
 import { ParticipationsController } from './controllers/participations.controller';
+import { StagesController } from './controllers/stages.controller';
+import { SeedingService } from './services/seeding.service';
+import { StageEngineService } from './services/stage-engine.service';
+import { StagesService } from './services/stages.service';
+import { TemplateGeneratorService } from './services/template-generator.service';
 import { Participation } from './entities/participation.entity';
 import { Tournament } from './entities/tournament.entity';
 import { TournamentRepository } from './repositories/tournament.repository';
@@ -49,7 +54,15 @@ import { PlayerTennisCategory } from '../tennis-categories/entities/player-tenni
       PlayerTennisCategory,
     ]),
   ],
-  controllers: [TournamentsController, ParticipationsController],
-  providers: [TournamentsService, ParticipationsService, TournamentRepository],
+  controllers: [TournamentsController, ParticipationsController, StagesController],
+  providers: [
+    TournamentsService,
+    ParticipationsService,
+    StagesService,
+    StageEngineService,
+    SeedingService,
+    TemplateGeneratorService,
+    TournamentRepository,
+  ],
 })
 export class TournamentsModule {}
