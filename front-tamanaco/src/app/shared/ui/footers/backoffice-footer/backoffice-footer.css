@@ -1,0 +1,29 @@
+.bo-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  width: 100%;
+  max-width: 100%;
+  padding: 0.85rem 1.75rem;
+  background: #ffffff;
+  border-top: 1px solid #e2e8f0;
+  color: #64748b;
+  font-size: 0.8rem;
+}
+
+.bo-version {
+  font-weight: 600;
+  color: var(--deep-color, #041162);
+  background: var(--background-color, #f7f7ff);
+  border: 1px solid #e0e7ff;
+  padding: 0.15rem 0.55rem;
+  border-radius: 9999px;
+}
+
+@media (max-width: 800px) {
+  .bo-footer {
+    display: none;
+  }
+}

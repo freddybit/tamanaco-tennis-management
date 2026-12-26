@@ -21,6 +21,55 @@
 
 ---
 
+## 2026-12-25 — [UI-OVERFLOW] Corrección de Desbordamiento Visual y Responsivo en Frontend
+- **Equipo / Fase**: Equipo 3 — Implementación Frontend (`front-tamanaco/`)
+- **Rama / PR**: `feat/finances-ui-modals-ux`
+- **Spec / Diseño**: Corrección visual sobre la unificación UI de `feat/finances-ui-modals-ux`
+- **Cambios realizados**:
+  - **Shell global y Auth** (`styles.css`, `backoffice-layout.css`, `backoffice-sidebar.css`, `backoffice-footer.css`, `auth-layout.css`, `auth-header.css`, `auth-footer.css`, `login.css`):
+    - Aplicado `overflow-x: clip` en `html`, `body`, `.layout-container` y `.content` (sin `overflow-x: hidden`) para preservar `position: sticky` en `#sidebar` y evitar scrollbars horizontales/anidados.
+    - Corregido `#sidebar.close` en escritorio (ocultando texto, `.user-btn`, chevron y submenús para centrar íconos) y la especificidad móvil `@media (max-width: 800px)` (`#sidebar, #sidebar.close`) para que la barra inferior ocupe `100%` y permita desplegar `.sub-menu.show` (`overflow: visible`); `#sidebar` en escritorio ahora usa `overflow-y: auto; flex-shrink: 0;`.
+    - `auth-layout.css` y `login.css` migrados a flex-column eliminando el `min-height: calc(100vh - 122px)` rígido.
+  - **Moléculas y módulo Jugadores** (`form-field.css`, `select-field.css`, `image-upload-field.css`, `player-create-form.css`, `create-players.css`, `manage-players.css`, `players-table.css`, `details-player.css`):
+    - Añadido `:host { display: block; width: 100%; min-width: 0; max-width: 100%; }` y `min-width: 0; max-width: 100%;` en controles/selects (con `text-overflow: ellipsis`).
+    - En `player-create-form.css`: `min-inline-size: 0` en `<fieldset class="form-section">`, `minmax(0, 1fr)` en `.form-layout`, definición de las clases faltantes `.grid-2` y `.grid-3`, y `.phone-grid` responsivo.
+    - En `image-upload-field.css`: unificado hover/acento a índigo (`#eef2ff` / `--primary`) y contención `min-width: 0`.
+    - En tablas/perfiles: `.search-box` flexible (`min-width: 0`), `overflow-wrap: anywhere` en `dd`/`li` y `.secondary-photo` fluida.
+  - **Finanzas y Torneos** (`finance-modal.css`, `finances-nav.css`, `finances-player-table.css`, `manage-finances.css`, `account-details.css`, `manage-products.css`, `manage-payments.css`, `product-create-form.css`, `create-product.css`, `player-self-profile.css`, `manage-tournaments.css`):
+    - Modales `FinanceModal` acotados con `min(..., 100%)` y `.modal-body` con `overflow-x: hidden; overflow-y: auto;`.
+    - Contención `min-width: 0; max-width: 100%;` en contenedores, `<label>`, `<select>`, `<input>`, `.alloc-row` con `flex-wrap: wrap`, `minmax(min(Xpx, 100%), 1fr)` en todos los grids y `white-space: nowrap` en píldoras/montos.
+- **Decisiones tomadas**: no extraer CSS global para silenciar los 3 warnings `anyComponentStyle` (`>4kB`, todos `<8kB`: `details-player.css` 4.33 kB, `backoffice-sidebar.css` 4.43 kB, `account-details.css` 6.16 kB) evitando colisiones de especificidad entre vistas.
+- **Verificación y SQA**: `tsc -p tsconfig.app.json --noEmit` (0 errores), `ng build --configuration production` (exit 0, 3 rutas prerenderizadas; warning preexistente de bundle inicial 648.69 kB y 3 warnings de estilo `>4kB`/`<8kB`), Vitest **`12/12` suites, `34/34` tests PASSED**.
+- **Pendientes / Bloqueos**: Pendiente revisión visual del usuario y confirmación para push + PR de `feat/finances-ui-modals-ux` hacia `dev`.
+
+---
+
+## 2026-12-25 — [UI-FINANCES] Modales y Mejora Visual UI/UX del Módulo de Finanzas
+- **Equipo / Fase**: Equipo 3 — Implementación Frontend (`front-tamanaco/`)
+- **Rama / PR**: `feat/finances-ui-modals-ux` (creada desde `dev`)
+- **Spec / Diseño**: Evolución UX de `SPEC-018`
+- **Cambios realizados**:
+  - **Nuevos componentes y utilidades (`front-tamanaco/src/app/features/finances/`)**:
+    - `components/finance-modal/`: modal reutilizable (`open`, `title`, `subtitle`, `size`, `closed`) con backdrop blur, animación suave, cierre por `Escape` o clic fuera.
+    - `components/finances-nav/`: sub-navegación segmentada (`Cuentas corrientes`, `Productos`, `Historial de pagos`) con paleta oficial Club Tamanaco (`--deep-color`, `--btn-color`, `--background-color`).
+    - `utils/finance-labels.util.ts`: etiquetas en español (`Pendiente`, `Abonado`, `Pagado`, `Anulado`, `Activa`, `Suspendida`, `Cerrada`), iniciales de avatar y porcentaje de progreso para cargos parciales.
+  - **Modales in-place (sin redirecciones)**:
+    - `ManageProducts`: **Nuevo producto** y **Editar** ahora abren `FinanceModal` con `ProductCreateForm` directamente sobre la tabla (rutas `/products/new` y `/:id/edit` siguen operativas como fallback).
+    - `AccountDetails`: los formularios **Generar cargo**, **Registrar / Editar pago** y **Ajustar cuenta** pasaron a `FinanceModal`; se agregó cálculo en vivo de equivalente en `Bs.` cuando `badge === 'VES'` y resumen en vivo de imputación manual / saldo a favor.
+    - `ManagePayments`: **Registrar pago** ahora abre `FinanceModal` con validación, guarda `isSubmitting` y preview en vivo en `Bs.`.
+  - **Pulido visual**: paleta unificada Royal Navy/Blue en `ManageFinances` (KPIs con íconos SVG y hover), `FinancesPlayerTable` (avatar de iniciales, píldoras de saldo, punto indicador de estado), `AccountDetails` y `PlayerSelfProfile` (hero con gradiente, banner de salud financiera, etiquetas en español y barras de progreso).
+  - **Unificación visual global (Auth, Layout, Jugadores y Torneos)**:
+    - `styles.css`: tokens unificados Club Tamanaco (`--primary`, `--primary-hover`, `--text-main`, `--text-muted`, `--border-color`, `--bg-surface`, `--bg-app`, `--radius-sm/md`).
+    - `backoffice-layout`, `backoffice-sidebar`, `backoffice-footer` (reemplazado scaffold `works!`), `auth-header` y `auth-footer` modernizados con estética cohesiva y responsiva.
+    - `Login`: tarjeta responsiva con fondo radial suave, inputs con focus ring azul y botón primario con gradiente Royal Navy → Royal Blue.
+    - `Players` (`ManagePlayers` con KPIs + RBAC `players:create`, `PlayersTable` con avatares/fotos + chips + acciones tintadas, `DetailsPlayer` con hero gradient + mini-tarjetas de estadísticas + enlace destacado a finanzas, `CreatePlayers`/`PlayerCreateForm`/`FormField`/`SelectField` sin acentos verdes heredados).
+    - `Tournaments` (`TournamentsService` + `ManageTournaments` conectado a `GET /tournaments` eliminando restos rotos de plantilla `roles-section` / `/admin/roles/create`).
+  - **Pruebas**: agregado `manage-products.spec.ts` verificando creación y edición vía modal.
+- **Verificación y SQA**: `tsc -p tsconfig.app.json --noEmit` (0 errores), `ng build --configuration development` (0 errores, 0 warnings, 3 rutas prerenderizadas), Vitest **`12/12` suites, `34/34` tests PASSED**.
+- **Pendientes / Bloqueos**: Pendiente revisión del usuario para abrir y mergear PR de `feat/finances-ui-modals-ux` hacia `dev`.
+
+---
+
 ## 2026-12-25 — [SPEC-016..018] Implementación, Verificación Paralela y SQA en Verde (Módulo de Pagos / Finanzas)
 - **Equipo / Fase**: Equipo 3 (Implementación + Verificadores solo-lectura) + Equipo 4 (SQA Estático y Dinámico)
 - **Rama / PR**: `feature/SPEC-016-018-payments-module` (commits trazados: `250ac64`, `96b54c0`, `c262d90`, `6d2345d`, `da4f649` + cierre documental)

@@ -2,6 +2,7 @@ import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { PlayersTable } from '../../components/players-table/players-table';
 import { PlayersService } from '../../services/players.service';
+import { AuthService } from '../../../auth/services/auth.service';
 import { Player, PlayerTable } from '../../../../shared/models/player.model';
 
 @Component({
@@ -13,6 +14,7 @@ import { Player, PlayerTable } from '../../../../shared/models/player.model';
 })
 export class ManagePlayers implements OnInit {
   private readonly playersService = inject(PlayersService);
+  readonly authService = inject(AuthService);
 
   readonly players = signal<Player[]>([]);
   readonly isLoading = signal<boolean>(true);

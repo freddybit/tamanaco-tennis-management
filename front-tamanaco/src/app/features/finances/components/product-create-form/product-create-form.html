@@ -8,28 +8,34 @@
       placeholder="Ej. Alquiler de cancha, Tubo de pelotas Babolat..."
     />
     @if (form.controls.productDescription.touched && form.controls.productDescription.invalid) {
-      <span class="field-error">La descripción es obligatoria.</span>
+      <span class="field-error">Ingresa una descripción válida (no solo espacios).</span>
     }
   </div>
 
   <div class="row-2">
     <div class="field-group">
       <label for="productPrice">Precio base de referencia (USD) *</label>
-      <input
-        id="productPrice"
-        type="number"
-        step="0.01"
-        min="0"
-        formControlName="productPrice"
-      />
+      <div class="input-prefix">
+        <span>$</span>
+        <input
+          id="productPrice"
+          type="number"
+          step="0.01"
+          min="0"
+          formControlName="productPrice"
+        />
+      </div>
       @if (form.controls.productPrice.touched && form.controls.productPrice.invalid) {
-        <span class="field-error">Ingresa un precio válido mayor o igual a 0.</span>
+        <span class="field-error">Monto válido mayor o igual a 0 (máx. 2 decimales).</span>
       }
     </div>
 
     <div class="field-group">
       <label for="productDate">Fecha de referencia *</label>
       <input id="productDate" type="date" formControlName="productDate" />
+      @if (form.controls.productDate.touched && form.controls.productDate.invalid) {
+        <span class="field-error">Selecciona una fecha válida.</span>
+      }
     </div>
   </div>
 
@@ -39,15 +45,23 @@
       id="productObservation"
       rows="3"
       formControlName="productObservation"
-      placeholder="Notas internas (ej. varía según club o marca)."
+      placeholder="Ej. El costo puede variar según la sede (Centro Ítalo vs. San Luis) o marca."
     ></textarea>
   </div>
 
-  <p class="helper-note">
-    Este precio base sirve como referencia al generar un cargo y puede ajustarse manualmente en cada cobro.
-  </p>
+  <div class="helper-note">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+      <circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" />
+    </svg>
+    <span>Este precio base se precarga al emitir un cargo y siempre puede editarse manualmente.</span>
+  </div>
 
   <div class="form-actions">
+    @if (showCancel()) {
+      <button type="button" class="btn-cancel" (click)="onCancel()" [disabled]="isSubmitting()">
+        Cancelar
+      </button>
+    }
     <button type="submit" class="btn-submit" [disabled]="isSubmitting()">
       {{ isSubmitting() ? 'Guardando...' : (initialProduct() ? 'Actualizar producto' : 'Crear producto') }}
     </button>

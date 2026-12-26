@@ -1,9 +1,9 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { CurrencyPipe } from '@angular/common';
-import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { FinancesService } from '../../services/finances.service';
 import { FinancesPlayerTable } from '../../components/finances-player-table/finances-player-table';
+import { FinancesNav } from '../../components/finances-nav/finances-nav';
 import type {
   FinanceAccountListItem,
   FinancesSummary,
@@ -13,7 +13,7 @@ type StatusFilter = 'ALL' | 'Moroso' | 'Al día';
 
 @Component({
   selector: 'app-manage-finances',
-  imports: [RouterLink, CurrencyPipe, FinancesPlayerTable],
+  imports: [CurrencyPipe, FinancesPlayerTable, FinancesNav],
   templateUrl: './manage-finances.html',
   styleUrl: './manage-finances.css',
 })

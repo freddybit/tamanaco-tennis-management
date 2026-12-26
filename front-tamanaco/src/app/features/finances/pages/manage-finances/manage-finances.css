@@ -1,143 +1,105 @@
-:host {
-  display: block;
-  width: 100%;
-}
+:host { display: block; width: 100%; min-width: 0; max-width: 100%; }
 
 .finances-page {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
-  padding: 1.5rem 2rem;
+  gap: 1.15rem;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.25rem 0.5rem 2rem;
 }
 
 .page-header {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1rem;
-  background: #ffffff;
+  background: linear-gradient(135deg, #ffffff 0%, #f7f7ff 100%);
   border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  padding: 1.25rem 1.5rem;
+  border-radius: 14px;
+  padding: 1.35rem 1.5rem;
+  box-shadow: 0 2px 8px rgba(4, 17, 98, 0.04);
 }
 
-.page-header h1 {
-  margin: 0;
-  font-size: 2rem;
-  color: #0f172a;
-}
-
-.subtitle {
-  margin: 0.25rem 0 0;
-  color: #64748b;
-  font-size: 0.92rem;
-}
-
-.quick-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.65rem;
-}
-
-.btn-primary,
-.btn-secondary {
-  padding: 0.55rem 1rem;
-  border-radius: 8px;
-  font-size: 0.88rem;
-  font-weight: 600;
-  text-decoration: none;
-  border: 1px solid transparent;
-  cursor: pointer;
-}
-
-.btn-primary {
-  background: #10b981;
-  color: #ffffff;
-}
-
-.btn-primary:hover {
-  background: #059669;
-}
-
-.btn-secondary {
-  background: #f8fafc;
-  color: #0f172a;
-  border-color: #cbd5e1;
-}
+.page-header h1 { margin: 0; font-size: 1.65rem; color: var(--deep-color, #041162); }
+.subtitle { margin: 0.25rem 0 0; color: #64748b; font-size: 0.9rem; }
 
 .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: 0.9rem;
 }
 
 .kpi-card {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-width: 0;
+  max-width: 100%;
   background: #ffffff;
   border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  padding: 1rem 1.25rem;
+  border-radius: 13px;
+  padding: 1rem 1.15rem;
+  box-shadow: 0 2px 6px rgba(4, 17, 98, 0.04);
+  transition: transform 150ms ease, box-shadow 150ms ease;
+}
+
+.kpi-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px rgba(4, 17, 98, 0.08);
+}
+
+.kpi-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
   display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
-.kpi-card.kpi-danger {
-  border-left: 4px solid #dc2626;
-}
+.icon-red { background: #fee2e2; color: #b91c1c; }
+.icon-green { background: #dcfce7; color: #15803d; }
+.icon-blue { background: #eef2ff; color: var(--btn-color, #1c47c6); }
 
-.kpi-card.kpi-success {
-  border-left: 4px solid #10b981;
-}
+.kpi-label { display: block; font-size: 0.78rem; color: #64748b; font-weight: 600; }
+.kpi-value { font-size: 1.4rem; color: var(--deep-color, #041162); font-variant-numeric: tabular-nums; }
 
-.kpi-card.kpi-info {
-  border-left: 4px solid #2563eb;
-}
-
-.kpi-label {
-  font-size: 0.82rem;
-  color: #64748b;
-  font-weight: 500;
-}
-
-.kpi-value {
-  font-size: 1.55rem;
-  color: #0f172a;
-  font-variant-numeric: tabular-nums;
-}
-
-.filter-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
+.filter-bar { display: flex; flex-wrap: wrap; gap: 0.45rem; }
 
 .filter-chip {
-  padding: 0.45rem 0.9rem;
+  padding: 0.48rem 0.95rem;
   border-radius: 9999px;
   border: 1px solid #cbd5e1;
   background: #ffffff;
   color: #334155;
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   font-weight: 600;
   cursor: pointer;
 }
 
 .filter-chip.active {
-  background: #0f172a;
+  background: var(--deep-color, #041162);
   color: #ffffff;
-  border-color: #0f172a;
+  border-color: var(--deep-color, #041162);
 }
 
 .error-banner {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: #fee2e2;
+  background: #fef2f2;
   color: #991b1b;
-  border: 1px solid #fca5a5;
-  border-radius: 8px;
+  border: 1px solid #fecaca;
+  border-radius: 10px;
   padding: 0.85rem 1.1rem;
+}
+
+.btn-retry {
+  padding: 0.35rem 0.75rem;
+  border: 1px solid #fca5a5;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #991b1b;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .loading-card {

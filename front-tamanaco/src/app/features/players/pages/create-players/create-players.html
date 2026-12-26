@@ -1,4 +1,5 @@
 <article class="page-container">
+  <a routerLink="/backoffice/players" class="back-link" (click)="$event.preventDefault(); handleCancel()">← Volver a jugadores</a>
   <section class="page-header">
     <h1>{{ isEditMode() ? 'Editar Jugador' : 'Registrar Nuevo Jugador' }}</h1>
     <p>
@@ -15,7 +16,7 @@
   }
 
   @if (isLoading()) {
-    <p>Cargando información del jugador...</p>
+    <p class="loading-card">Cargando información del jugador...</p>
   } @else if (!isEditMode() || editingPlayer()) {
     <player-create-form
       [initialPlayer]="editingPlayer()"

@@ -11,12 +11,14 @@ import {
   getSortedRowModel,
   SortingState,
 } from '@tanstack/angular-table';
+import { getInitials } from '../../utils/finance-labels.util';
 import type { FinanceAccountListItem } from '../../../../shared/models/finance.model';
 
 interface FinanceAccountTableRow {
   accountKey: number;
   accountNumber: number;
   playerName: string;
+  initials: string;
   docNumber: string;
   balance: number;
   creditLimit: number;
@@ -41,6 +43,7 @@ export class FinancesPlayerTable {
       accountKey: item.accountKey,
       accountNumber: item.accountNumber,
       playerName: item.player.fullName,
+      initials: getInitials(item.player.fullName),
       docNumber: item.player.docNumber
         ? `${item.player.docType ? item.player.docType + '-' : ''}${item.player.docNumber}`
         : 'N/A',
@@ -54,10 +57,7 @@ export class FinancesPlayerTable {
 
   readonly sorting = signal<SortingState>([]);
   readonly globalFilter = signal<string>('');
-  readonly pagination = signal({
-    pageIndex: 0,
-    pageSize: 10,
-  });
+  readonly pagination = signal({ pageIndex: 0, pageSize: 10 });
 
   readonly columns: ColumnDef<FinanceAccountTableRow>[] = [
     { accessorKey: 'playerName', header: 'Jugador' },
