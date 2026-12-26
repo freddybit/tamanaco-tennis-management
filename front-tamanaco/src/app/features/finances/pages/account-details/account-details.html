@@ -85,7 +85,9 @@
             </select>
           </label>
           <div class="form-actions">
-            <button type="submit" class="btn-primary">Guardar cambios</button>
+            <button type="submit" class="btn-primary" [disabled]="isSubmitting()">
+              {{ isSubmitting() ? 'Guardando...' : 'Guardar cambios' }}
+            </button>
           </div>
         </form>
       </section>
@@ -100,7 +102,7 @@
         <form [formGroup]="chargeForm" (ngSubmit)="submitCharge()" class="grid-form">
           <label>
             Origen del cargo
-            <select formControlName="origin">
+            <select formControlName="origin" (change)="onOriginChange()">
               <option value="product">Producto / Servicio</option>
               <option value="participation">Inscripción de Torneo</option>
             </select>
@@ -110,6 +112,7 @@
             <label>
               Producto *
               <select formControlName="product_productKey" (change)="onProductChange()">
+                <option [value]="0">Selecciona un producto...</option>
                 @for (prod of products(); track prod.productKey) {
                   <option [value]="prod.productKey">
                     {{ prod.productDescription }} (base: {{ prod.productPrice | currency: 'USD' }})
@@ -141,13 +144,15 @@
           </label>
 
           <div class="form-actions">
-            <button type="submit" class="btn-primary">Emitir cargo</button>
+            <button type="submit" class="btn-primary" [disabled]="isSubmitting()">
+              {{ isSubmitting() ? 'Emitiendo...' : 'Emitir cargo' }}
+            </button>
           </div>
         </form>
       </section>
     }
 
-    @if (activePanel() === 'payment' && (authService.hasPermission('payments:create') || authService.hasPermission('payments:update'))) {
+    @if (activePanel() === 'payment' && (editingPayment() ? authService.hasPermission('payments:update') : authService.hasPermission('payments:create'))) {
       <section class="panel-card">
         <div class="panel-header">
           <h2>{{ editingPayment() ? 'Editar pago #' + editingPayment()?.paymentKey : 'Registrar nuevo pago' }}</h2>
@@ -220,8 +225,8 @@
           }
 
           <div class="form-actions">
-            <button type="submit" class="btn-primary">
-              {{ editingPayment() ? 'Guardar cambios' : 'Registrar pago' }}
+            <button type="submit" class="btn-primary" [disabled]="isSubmitting()">
+              {{ isSubmitting() ? 'Guardando...' : (editingPayment() ? 'Guardar cambios' : 'Registrar pago') }}
             </button>
           </div>
         </form>
@@ -286,7 +291,7 @@
                 }
               </tr>
             } @empty {
-              <tr><td colspan="8" class="empty">No hay cargos registrados en esta cuenta.</td></tr>
+              <tr><td [attr.colspan]="(authService.hasPermission('payments:update') || authService.hasPermission('payments:delete')) ? 8 : 7" class="empty">No hay cargos registrados en esta cuenta.</td></tr>
             }
           </tbody>
         </table>
@@ -340,7 +345,7 @@
                 }
               </tr>
             } @empty {
-              <tr><td colspan="8" class="empty">No hay pagos registrados en esta cuenta.</td></tr>
+              <tr><td [attr.colspan]="(authService.hasPermission('payments:update') || authService.hasPermission('payments:delete')) ? 8 : 7" class="empty">No hay pagos registrados en esta cuenta.</td></tr>
             }
           </tbody>
         </table>

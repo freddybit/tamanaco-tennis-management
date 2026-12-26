@@ -117,9 +117,15 @@ describe('ChargesService (SPEC-017)', () => {
   });
 
   it('rejects duplicate charge for the same participation with 409 Conflict', async () => {
-    ledgerService.lockAccount.mockResolvedValue({ accountKey: 1, statusAccount: 'ACTIVE' } as any);
+    ledgerService.lockAccount.mockResolvedValue({
+      accountKey: 1,
+      statusAccount: 'ACTIVE',
+      player_profileKey: 10,
+    } as any);
     queryRunner.manager.findOne.mockImplementation(async (entity: any) => {
-      if (entity === Participation) return { partKey: 5, tournamentAmount: 50 };
+      if (entity === Participation) {
+        return { partKey: 5, tournamentAmount: 50, player_profileKey: 10 };
+      }
       if (entity === Charge) return { chargeKey: 99 };
       return null;
     });

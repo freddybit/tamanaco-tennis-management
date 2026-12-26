@@ -22,7 +22,13 @@ export function mapPgError(error: unknown, fallbackMessage = 'Error de persisten
       );
     }
 
-    if (code === '23503' || code === '23502' || code === '22P02' || code === '23514') {
+    if (
+      code === '23503' ||
+      code === '23502' ||
+      code === '22P02' ||
+      code === '23514' ||
+      code === '22003'
+    ) {
       throw new BadRequestException(
         detail || 'Los datos enviados violan una restricción de integridad.',
       );

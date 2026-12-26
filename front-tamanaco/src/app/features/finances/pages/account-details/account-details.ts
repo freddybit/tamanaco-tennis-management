@@ -40,6 +40,7 @@ export class AccountDetails implements OnInit {
   readonly manualAllocations = signal<Record<number, number>>({});
 
   readonly isLoading = signal<boolean>(true);
+  readonly isSubmitting = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
   readonly successMessage = signal<string | null>(null);
 
@@ -59,11 +60,21 @@ export class AccountDetails implements OnInit {
 
   readonly chargeForm = new FormGroup({
     origin: new FormControl<'product' | 'participation'>('product', { nonNullable: true }),
-    product_productKey: new FormControl<number>(0, { nonNullable: true }),
-    participation_parKey: new FormControl<number>(0, { nonNullable: true }),
+    product_productKey: new FormControl<number>(0, {
+      nonNullable: true,
+      validators: [Validators.min(0)],
+    }),
+    participation_parKey: new FormControl<number>(0, {
+      nonNullable: true,
+      validators: [Validators.min(0)],
+    }),
     chargeAmount: new FormControl<number>(0, {
       nonNullable: true,
-      validators: [Validators.required, Validators.min(0.01)],
+      validators: [
+        Validators.required,
+        Validators.min(0.01),
+        Validators.pattern(/^\d+(\.\d{1,2})?$/),
+      ],
     }),
     chargeDate: new FormControl(new Date().toISOString().slice(0, 10), {
       nonNullable: true,
@@ -153,6 +164,16 @@ export class AccountDetails implements OnInit {
     this.errorMessage.set(null);
     this.successMessage.set(null);
     this.editingPayment.set(null);
+    if (panel === 'charge') {
+      const firstProduct = this.products()[0];
+      this.chargeForm.reset({
+        origin: 'product',
+        product_productKey: firstProduct?.productKey ?? 0,
+        participation_parKey: 0,
+        chargeAmount: firstProduct?.productPrice ?? 0,
+        chargeDate: new Date().toISOString().slice(0, 10),
+      });
+    }
     if (panel === 'payment') {
       this.allocationMode.set('FIFO');
       this.manualAllocations.set({});
@@ -167,6 +188,25 @@ export class AccountDetails implements OnInit {
       });
     }
     this.activePanel.set(panel);
+  }
+
+  onOriginChange(): void {
+    const origin = this.chargeForm.controls.origin.value;
+    if (origin === 'product') {
+      const firstProduct = this.products()[0];
+      this.chargeForm.patchValue({
+        product_productKey: firstProduct?.productKey ?? 0,
+        participation_parKey: 0,
+        chargeAmount: firstProduct?.productPrice ?? 0,
+      });
+    } else {
+      this.chargeForm.patchValue({
+        product_productKey: 0,
+        participation_parKey: 0,
+        chargeAmount: 0,
+      });
+    }
+    this.errorMessage.set(null);
   }
 
   closePanel(): void {
@@ -200,9 +240,15 @@ export class AccountDetails implements OnInit {
 
   submitAccountSettings(): void {
     const acc = this.account();
-    if (!acc || this.accountSettingsForm.invalid) return;
+    if (!acc || this.isSubmitting()) return;
+    if (this.accountSettingsForm.invalid) {
+      this.accountSettingsForm.markAllAsTouched();
+      this.errorMessage.set('Revisa el límite de crédito (debe ser mayor o igual a 0).');
+      return;
+    }
 
     const raw = this.accountSettingsForm.getRawValue();
+    this.isSubmitting.set(true);
     this.financesService
       .updateAccount(acc.accountKey, {
         creditLimit: Number(raw.creditLimit),
@@ -210,11 +256,13 @@ export class AccountDetails implements OnInit {
       })
       .subscribe({
         next: () => {
+          this.isSubmitting.set(false);
           this.successMessage.set('Configuración de cuenta actualizada.');
           this.closePanel();
           this.loadAll();
         },
         error: (err) => {
+          this.isSubmitting.set(false);
           this.errorMessage.set(err?.error?.message || 'Error al actualizar la cuenta.');
         },
       });
@@ -222,12 +270,33 @@ export class AccountDetails implements OnInit {
 
   submitCharge(): void {
     const acc = this.account();
-    if (!acc || this.chargeForm.invalid) {
+    if (!acc || this.isSubmitting()) return;
+
+    this.errorMessage.set(null);
+    const raw = this.chargeForm.getRawValue();
+
+    if (raw.origin === 'product') {
+      const productKey = Number(raw.product_productKey);
+      if (!Number.isInteger(productKey) || productKey <= 0) {
+        this.chargeForm.controls.product_productKey.markAsTouched();
+        this.errorMessage.set('Debes seleccionar un producto válido para emitir el cargo.');
+        return;
+      }
+    } else {
+      const partKey = Number(raw.participation_parKey);
+      if (!Number.isInteger(partKey) || partKey <= 0) {
+        this.chargeForm.controls.participation_parKey.markAsTouched();
+        this.errorMessage.set('Debes seleccionar una inscripción válida para emitir el cargo.');
+        return;
+      }
+    }
+
+    if (this.chargeForm.invalid || Number(raw.chargeAmount) <= 0) {
       this.chargeForm.markAllAsTouched();
+      this.errorMessage.set('Ingresa un monto válido (mayor a 0, máximo 2 decimales) y una fecha.');
       return;
     }
 
-    const raw = this.chargeForm.getRawValue();
     const payload =
       raw.origin === 'product'
         ? {
@@ -243,13 +312,16 @@ export class AccountDetails implements OnInit {
             chargeDate: new Date(`${raw.chargeDate}T12:00:00Z`).toISOString(),
           };
 
+    this.isSubmitting.set(true);
     this.financesService.createCharge(payload).subscribe({
       next: () => {
+        this.isSubmitting.set(false);
         this.successMessage.set('Cargo generado correctamente.');
         this.closePanel();
         this.loadAll();
       },
       error: (err) => {
+        this.isSubmitting.set(false);
         this.errorMessage.set(err?.error?.message || 'Error al generar el cargo.');
       },
     });
@@ -273,12 +345,21 @@ export class AccountDetails implements OnInit {
 
   submitPayment(): void {
     const acc = this.account();
-    if (!acc || this.paymentForm.invalid) {
+    if (!acc || this.isSubmitting()) return;
+
+    this.errorMessage.set(null);
+    if (this.paymentForm.invalid) {
       this.paymentForm.markAllAsTouched();
+      this.errorMessage.set('Verifica los campos obligatorios del pago (monto, tasa, método, emisor y receptor).');
       return;
     }
 
     const raw = this.paymentForm.getRawValue();
+    if (!raw.transmitter.trim() || !raw.receptor.trim()) {
+      this.errorMessage.set('Emisor y receptor no pueden estar vacíos.');
+      return;
+    }
+
     let allocations: PaymentAllocationInput[] | undefined;
 
     if (this.allocationMode() === 'MANUAL') {
@@ -289,6 +370,22 @@ export class AccountDetails implements OnInit {
           chargeKey: Number(key),
           amountApplied: Number(amountApplied),
         }));
+
+      const totalAlloc = allocations.reduce((sum, a) => sum + a.amountApplied, 0);
+      if (totalAlloc > Number(raw.paymentAmount) + 0.0001) {
+        this.errorMessage.set('La suma de las imputaciones manuales no puede exceder el monto total del pago.');
+        return;
+      }
+
+      for (const a of allocations) {
+        const ch = this.openCharges().find((c) => c.chargeKey === a.chargeKey);
+        if (ch && a.amountApplied > ch.balanceRemaining + 0.0001) {
+          this.errorMessage.set(
+            `El monto imputado al cargo #${a.chargeKey} supera su saldo pendiente ($${ch.balanceRemaining.toFixed(2)}).`,
+          );
+          return;
+        }
+      }
     }
 
     const editing = this.editingPayment();
@@ -315,8 +412,10 @@ export class AccountDetails implements OnInit {
           ...(allocations && allocations.length > 0 ? { allocations } : {}),
         });
 
+    this.isSubmitting.set(true);
     request$.subscribe({
       next: () => {
+        this.isSubmitting.set(false);
         this.successMessage.set(
           editing ? 'Pago actualizado e imputaciones recalculadas.' : 'Pago registrado correctamente.',
         );
@@ -324,6 +423,7 @@ export class AccountDetails implements OnInit {
         this.loadAll();
       },
       error: (err) => {
+        this.isSubmitting.set(false);
         this.errorMessage.set(err?.error?.message || 'Error al guardar el pago.');
       },
     });

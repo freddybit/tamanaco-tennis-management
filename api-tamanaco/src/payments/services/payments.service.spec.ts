@@ -151,6 +151,7 @@ describe('PaymentsService (SPEC-017)', () => {
       new Payment({ paymentKey: 50, account_accountKey: 1 }),
     );
     ledgerService.lockAccount.mockResolvedValue({ accountKey: 1 } as any);
+    queryRunner.manager.findOne.mockResolvedValue({ paymentKey: 50, account_accountKey: 1 });
     queryRunner.manager.find.mockResolvedValue([{ charge_chargeKey: 1, amountApplied: 40 }]);
     ledgerService.recalculateAccountAndPlayerStatus.mockResolvedValue({
       account: { balance: -40 } as any,

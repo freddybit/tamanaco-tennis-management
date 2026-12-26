@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Inicializa una base de datos de PRUEBAS aislada aplicando:
- *   sql/drop.sql -> sql/create.sql -> sql/alter.sql -> sql/insert-place.sql -> sql/insert-status.sql
+ *   sql/drop.sql -> sql/create.sql -> sql/alter.sql -> sql/insert-place.sql -> sql/insert-status.sql -> sql/insert-rbac.sql -> sql/insert-payment-methods.sql
  * y resincronizando secuencias IDENTITY.
  *
  * Seguridad: usa DATABASE_URL_TEST (por defecto Postgres local en puerto 5433)

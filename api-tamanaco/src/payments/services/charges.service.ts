@@ -74,6 +74,11 @@ export class ChargesService {
             `Participación #${dto.participation_parKey} no encontrada`,
           );
         }
+        if (participation.player_profileKey !== account.player_profileKey) {
+          throw new BadRequestException(
+            `La participación #${participation.partKey} no pertenece al jugador titular de la cuenta #${account.accountKey}.`,
+          );
+        }
         const existingCharge = await queryRunner.manager.findOne(Charge, {
           where: { participation_parKey: participation.partKey },
         });
@@ -245,6 +250,13 @@ export class ChargesService {
 
     try {
       await this.ledgerService.lockAccount(queryRunner.manager, existing.account_accountKey);
+
+      const lockedCharge = await queryRunner.manager.findOne(Charge, {
+        where: { chargeKey },
+      });
+      if (!lockedCharge) {
+        throw new NotFoundException(`Cargo #${chargeKey} no encontrado`);
+      }
 
       await queryRunner.manager.delete(PaymentAllocation, { charge_chargeKey: chargeKey });
       await queryRunner.manager.delete(Charge, { chargeKey });

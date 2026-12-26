@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -50,6 +51,9 @@ export class PaymentMethodService {
     }
 
     if (dto.typeMethod !== undefined) {
+      if (dto.typeMethod === null || !dto.typeMethod.trim()) {
+        throw new BadRequestException('El nombre del método de pago no puede ser vacío ni nulo.');
+      }
       const normalizedName = dto.typeMethod.trim();
       const duplicate = await this.paymentMethodRepository.findByName(normalizedName);
       if (duplicate && duplicate.payMetKey !== payMetKey) {

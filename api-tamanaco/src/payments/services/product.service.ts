@@ -54,15 +54,24 @@ export class ProductService {
 
     try {
       if (dto.productDescription !== undefined) {
+        if (dto.productDescription === null || !dto.productDescription.trim()) {
+          throw new BadRequestException('La descripción del producto no puede ser vacía ni nula.');
+        }
         product.productDescription = dto.productDescription.trim();
       }
       if (dto.productObservation !== undefined) {
         product.productObservation = dto.productObservation?.trim() || null;
       }
       if (dto.productDate !== undefined) {
+        if (dto.productDate === null) {
+          throw new BadRequestException('La fecha del producto no puede ser nula.');
+        }
         product.productDate = dto.productDate;
       }
       if (dto.productPrice !== undefined) {
+        if (dto.productPrice === null) {
+          throw new BadRequestException('El precio del producto no puede ser nulo.');
+        }
         product.productPrice = roundMoney(dto.productPrice);
       }
 

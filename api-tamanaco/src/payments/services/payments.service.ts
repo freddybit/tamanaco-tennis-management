@@ -269,21 +269,39 @@ export class PaymentsService {
       }
 
       if (dto.paymentAmount !== undefined) {
+        if (dto.paymentAmount === null) {
+          throw new BadRequestException('El monto del pago no puede ser nulo.');
+        }
         payment.paymentAmount = roundMoney(dto.paymentAmount);
       }
       if (dto.paymentDate !== undefined) {
+        if (dto.paymentDate === null) {
+          throw new BadRequestException('La fecha del pago no puede ser nula.');
+        }
         payment.paymentDate = dto.paymentDate;
       }
       if (dto.bolivarExchange !== undefined) {
+        if (dto.bolivarExchange === null) {
+          throw new BadRequestException('La tasa de cambio no puede ser nula.');
+        }
         payment.bolivarExchange = roundMoney(dto.bolivarExchange);
       }
       if (dto.badge !== undefined) {
+        if (dto.badge === null) {
+          throw new BadRequestException('La divisa (badge) no puede ser nula.');
+        }
         payment.badge = dto.badge;
       }
       if (dto.transmitter !== undefined) {
+        if (dto.transmitter === null || !dto.transmitter.trim()) {
+          throw new BadRequestException('El emisor no puede ser vacío ni nulo.');
+        }
         payment.transmitter = dto.transmitter.trim();
       }
       if (dto.receptor !== undefined) {
+        if (dto.receptor === null || !dto.receptor.trim()) {
+          throw new BadRequestException('El receptor no puede ser vacío ni nulo.');
+        }
         payment.receptor = dto.receptor.trim();
       }
 
@@ -325,6 +343,13 @@ export class PaymentsService {
 
     try {
       await this.ledgerService.lockAccount(queryRunner.manager, existing.account_accountKey);
+
+      const lockedPayment = await queryRunner.manager.findOne(Payment, {
+        where: { paymentKey },
+      });
+      if (!lockedPayment) {
+        throw new NotFoundException(`Pago #${paymentKey} no encontrado`);
+      }
 
       const previousAllocs = await queryRunner.manager.find(PaymentAllocation, {
         where: { payment_paymentKey: paymentKey },
