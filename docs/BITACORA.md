@@ -21,6 +21,36 @@
 
 ---
 
+## 2026-12-26 — [SPEC-023..025] Implementación, Verificación Paralela y SQA en Verde (Exportaciones y Estado de Cuenta Anti-IDOR)
+- **Equipo / Fase**: Equipo 3 (Implementación + Verificadores paralelos solo-lectura) y Equipo 4 (SQA Estático y Dinámico)
+- **Rama / PR**: `feature/SPEC-023-025-payments-exports-and-statement` (commits trazables desde `dev`: `9d18ed7`, `2bf0a4f`, `6caf2cd`, `68971cb`, `9b9ce81`; pendiente PR hacia `dev` — Gate 3)
+- **Spec / Diseño**: `docs/specs/SPEC-023-.../{spec,design}.md`, `docs/specs/SPEC-024-.../{spec,design}.md`, `docs/specs/SPEC-025-.../{spec,design}.md`, `docs/adr/0004-finance-exports-and-anti-idor-statement-architecture.md`
+- **Cambios realizados**:
+  - **BD (`sql/`)**: sin cambios DDL (39 tablas, 56 FKs, 26 permisos reutilizando `payments:read` y `payments:read_self`).
+  - **Backend (`api-tamanaco/` — `2bf0a4f`, `6caf2cd`, `9b9ce81`)**:
+    - Dependencias: `exceljs`, `pdfkit@0.17.2` (build CJS estable compatible con Jest y Node 22) y `@types/pdfkit`.
+    - CORS en `src/main.ts`: `exposedHeaders: ['Content-Disposition']`.
+    - `SPEC-023`: `date-range.util.ts`, `csv.util.ts` (BOM UTF-8, RFC-4180, mitigación CWE-1236, nombres sanitizados), `charges-query.dto.ts`, `payments-query.dto.ts`, enriquecimiento de `finance.interfaces.ts`/`finance-mapper.util.ts` (`originType`, `originLabel`, `isDoublesSplit`, `vesEquivalent`, `accountNumber`), `charge.repository.ts`/`payment.repository.ts` (`participation.double`, filtros `singles`/`doubles`, `countByFilters`), `FinancesExportService` (`MAX_EXPORT_ROWS = 10_000`, Excel `Cargos`+`Resumen` excluyendo anulados del neto, `Pagos`+`Detalle de Imputaciones`), y `@Get('export')` declarado antes de `@Get(':id')` en `ChargesController` y `PaymentsController`.
+    - `SPEC-024`: `statement-query.dto.ts` (`SelfAccountQueryDto` vacío, `StatementQueryDto`, `StatementExportQueryDto` con `ValidationPipe(forbidNonWhitelisted)`), `buildAccountStatement`/`getMyStatement`/`getAccountStatementById` en `FinancesAccountsService` (saldo corrido exacto en centavos, `CANCELLED` sin efecto en saldo, `openingBalance`/`closingBalance`), `StatementExportService` (`pdfkit` institucional con altura dinámica `doc.heightOfString` y CSV seguro), rutas `my-account/statement`, `my-account/statement/export` y `accounts/:accountKey/statement/export`, suite de integración HTTP anti-IDOR `payments-anti-idor.integration.spec.ts` y ampliación E2E `test/payments.e2e-spec.ts` (`PLAYER A` vs `PLAYER B`).
+  - **Frontend (`front-tamanaco/` — `68971cb`, `9b9ce81`)**:
+    - `finance.model.ts`, `finances.service.ts` (`getCharges`, `exportCharges`, `exportPayments`, `getMyStatement`, `exportMyStatement`, `exportAccountStatement` como `Blob`), `download-blob.util.ts` (SSR-safe con fallback `FileReader` para `jsdom`), `finance-labels.util.ts`.
+    - Ruta `/backoffice/finances/charges` (`RenderMode.Client`, `permissionGuard('payments:read')`), 4ta pestaña en `FinancesNav` y `BackofficeSidebar`, nueva página `ManageCharges`, filtro `accountKey` + exportación + equivalente `Bs.` en `ManagePayments`, barra de descargas PDF/CSV/Excel en `AccountDetails`, y ampliación de `PlayerSelfProfile` (`/my-profile`: 4 pestañas incl. `Mis Torneos` sin regresión, filtro fechas con saldo inicial/cierre, descargas autenticadas PDF/CSV).
+    - Pruebas Vitest: `download-blob.util.spec.ts`, `manage-charges.spec.ts`, `manage-payments.spec.ts`, actualización de `finances.service.spec.ts` y `player-self-profile.spec.ts`.
+  - **Notion**: fichas `SPEC-023`, `SPEC-024` y `SPEC-025` actualizadas a `Listo para Despliegue` (`SPEC-026` intacta como bloque posterior pendiente Gate 1).
+- **Verificación y SQA**:
+  - **Verificadores paralelos solo-lectura (`verify_implementation.py`)**: Ronda 1 **`overall_status: PASS`** (`DB: PASS`, `Backend: PASS`, `Frontend: PASS`, `0` bloqueantes) + 3 mejoras de pulido aplicadas en `9b9ce81` (altura dinámica PDF, `#accountNumber` en `ManageCharges`, `vesEquivalent != null`).
+  - **SQA (`run_sqa_pipeline.py`) sobre `9b9ce81`**: **`overall_status: PASS`** (`static: PASS`, `dynamic: PASS`, `0` defectos):
+    - `verify-schema-sync.js`: **39/39 tablas, 39 drop tables, 56/56 FKs, 0 errores (`SCHEMA_SYNC_PASS`)**.
+    - `nest build`: exit 0 | `tsc -p tsconfig.app.json --noEmit`: exit 0 | `ng build --configuration production`: exit 0 (3 rutas prerenderizadas; bundle inicial `788.57 kB`; `account-details.css` `6.16 kB`, `player-self-profile.css` `5.44 kB` — todos `< 8 kB`).
+    - Jest Backend: **`30/30` suites, `133/133` tests PASSED** (incl. `payments-anti-idor.integration.spec.ts`).
+    - Vitest Frontend: **`10/10` suites, `21/21` tests PASSED** en `finances/` (`27/33` suites, `58/64` tests en corrida completa; 6 fallos preexistentes en scaffolds CLI no tocados).
+    - Seguridad: 0 `.env`, 0 secretos, SQL parametrizado, DTOs cerrados anti-IDOR, anti-CSV-injection, `Cache-Control: no-store`, 0 sinks XSS.
+- **Pendientes / Bloqueos**:
+  - **Docker Desktop apagado** (`localhost:5433` cerrado, `DATABASE_URL_TEST` sin definir): `test/payments.e2e-spec.ts` no corrió contra PostgreSQL real en esta máquina (matriz anti-IDOR HTTP validada en Jest vía `payments-anti-idor.integration.spec.ts`).
+  - **Gate 3**: esperando aprobación humana para push, PR y merge de `feature/SPEC-023-025-payments-exports-and-statement` hacia `dev`. Bloque posterior `SPEC-026` (registro multi-divisa con `originalAmount`) listo en `docs/specs/SPEC-026-.../spec.md`.
+
+---
+
 ## 2026-12-26 — [DESIGN-023..025] Diseño Técnico y ADR-0004 de Exportaciones y Estado de Cuenta Propio Anti-IDOR (Pendiente Gate 2)
 - **Equipo / Fase**: Equipo 2 — Diseño y Arquitectura (`team-2-design`)
 - **Rama / PR**: `dev` (documentación de diseño antes de Gate 2; `SPEC-026` reservada para bloque posterior)

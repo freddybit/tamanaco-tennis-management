@@ -1,6 +1,6 @@
 # [SPEC-025] Historial Global de Cargos, Exportaciones Backoffice y Estado de Cuenta en `/my-profile`
 
-- **Estado**: `En Implementación`
+- **Estado**: `Completado`
 - **Fecha**: 2026-12-26
 - **Autor / Equipo**: Equipo 1 — Análisis de Requisitos
 - **Enlace Notion**: https://app.notion.com/p/44239948fd4481fab45ff82c2b966c2b?pvs=204

@@ -1,6 +1,6 @@
 # [SPEC-023] Exportación de Cargos y Pagos (CSV / Excel `.xlsx`) y Filtros Enriquecidos
 
-- **Estado**: `En Implementación`
+- **Estado**: `Completado`
 - **Fecha**: 2026-12-26
 - **Autor / Equipo**: Equipo 1 — Análisis de Requisitos
 - **Enlace Notion**: https://app.notion.com/p/44239948fd44810f8397cc59f8f08d38?pvs=204

@@ -1,6 +1,6 @@
 # [SPEC-024] Estado de Cuenta Propio del Jugador (JSON / PDF / CSV) y Aislamiento Anti-IDOR
 
-- **Estado**: `En Implementación`
+- **Estado**: `Completado`
 - **Fecha**: 2026-12-26
 - **Autor / Equipo**: Equipo 1 — Análisis de Requisitos
 - **Enlace Notion**: https://app.notion.com/p/44239948fd4481efbad6e79427531926?pvs=204
