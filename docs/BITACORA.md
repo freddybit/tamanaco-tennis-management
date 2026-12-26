@@ -21,6 +21,40 @@
 
 ---
 
+## 2026-12-25 — [DESIGN-016..018] Diseño Técnico y ADR-0002 del Módulo de Pagos / Finanzas (Pendiente Gate 2)
+- **Equipo / Fase**: Equipo 2 — Diseño y Arquitectura (`team-2-design`)
+- **Rama / PR**: `dev` (documentación de diseño antes de Gate 2)
+- **Spec / Diseño**: `docs/specs/SPEC-016-finance-catalogs-seeds-and-accounts/design.md`, `docs/specs/SPEC-017-charges-payments-allocations-and-delinquency/design.md`, `docs/specs/SPEC-018-frontend-finances-and-player-charges/design.md`, `docs/adr/0002-payments-ledger-allocations-and-delinquency.md`
+- **Cambios realizados**:
+  - **ADR-0002**: documentada la arquitectura del libro mayor financiero centralizado (`FinancesLedgerService` con `QueryRunner`, `pessimistic_write` sobre `Account`, aritmética en centavos `money.util.ts`, recálculo autoritativo de `Account.balance` y `PlayerStatus`, fallback `account.createdAt` para `lastPaymentDate NOT NULL`, prefijo `/finances` sin colisión con `/accounts` de RBAC y mapeo `pg-error.util.ts`).
+  - **Diseño `SPEC-016`**: constraint `PaymentMethod_TypeMethod_UQ`, semilla idempotente `sql/insert-payment-methods.sql`, permiso `payments:read_self` en `sql/insert-rbac.sql` (25 permisos), actualización de `init-test-db.js`, CRUD validado de `Product`/`PaymentMethod` (con guarda `409` anti-cascada accidental) y `FinancesAccountsController` (`/finances/summary`, `/finances/my-account`, `/finances/accounts`, `/finances/accounts/player/:playerKey`, `/finances/accounts/:accountKey/available-participations`, `/finances/accounts/:accountKey`).
+  - **Diseño `SPEC-017`**: `ChargesController`/`ChargesService` (arco XOR, precio sobreescribible, auto-aplicación FIFO de saldo a favor, cancelación/eliminación atómica) y refactor de `PaymentsController`/`PaymentsService` (`class-validator`, `ParseIntPipe`, imputación híbrida manual/FIFO, `PATCH`/`DELETE` con reversión atómica y recálculo de `Account`/`PlayerStatus`), más diagramas Mermaid de ambos flujos.
+  - **Diseño `SPEC-018`**: rutas `/backoffice/finances/**` (`permissionGuard`, `STAFF` solo lectura) + `/my-profile` (`playerSelfGuard`, `RenderMode.Client`), evolución compatible de `AuthService`/`authGuard`/`guestGuard`/`Login` para `PLAYER` (con impacto explícito en `auth.service.spec.ts`, `login.spec.ts` y `auth.guard.spec.ts`), corrección de `FinancesPlayerTable`, componentes standalone con Signals, menú **Finanzas** en `BackofficeSidebar` y enlace desde `DetailsPlayer`.
+  - **Specs & Notion**: Gate 1 marcado como aprobado en los 3 `spec.md`; las 3 fichas (`SPEC-016`, `SPEC-017`, `SPEC-018`) y *Prototipo Pagos* actualizadas a `Pendiente Gate 2` en Notion.
+- **Decisiones tomadas**: ejecutar la implementación en 1 rama feature (`feature/SPEC-016-018-payments-module`) desde `dev` con commits convencionales trazables por spec (`SPEC-016` → `SPEC-017` → `SPEC-018`), seguido de Verificadores paralelos (`verify_implementation.py`) y SQA (`run_sqa_pipeline.py`).
+- **Verificación y SQA**: contratos verificados contra `sql/create.sql`, `sql/alter.sql`, `verify-schema-sync.js`, `init-test-db.js`, `auth.service.ts`, `auth.guard.ts`, `guest.guard.ts`, `permission.guard.ts` y `details-player.html`.
+- **Pendientes / Bloqueos**: **Esperando aprobación humana de Gate 2** antes de iniciar Equipo 3 (Implementación).
+
+---
+
+## 2026-12-25 — [SPEC-016..018] Análisis de Requisitos del Módulo de Pagos / Finanzas (Pendiente Gate 1)
+- **Equipo / Fase**: Equipo 1 — Análisis de Requisitos (`team-1-requirements`)
+- **Rama / PR**: `dev` (documentación de specs antes de Gate 1)
+- **Spec / Diseño**: `docs/specs/SPEC-016-finance-catalogs-seeds-and-accounts/spec.md`, `docs/specs/SPEC-017-charges-payments-allocations-and-delinquency/spec.md`, `docs/specs/SPEC-018-frontend-finances-and-player-charges/spec.md`
+- **Cambios realizados**:
+  - **Notion**: creadas 3 fichas (`SPEC-016`, `SPEC-017`, `SPEC-018`) en *Requisitos y Prototipos por Módulo* (`Módulo: Pagos`, `Prioridad: Alta`, `Estado: Pendiente Gate 1`) y actualizada la ficha maestra *Prototipo Pagos* (`TMN-2`) con las decisiones confirmadas y enlaces a las 3 specs.
+  - **Git (`docs/specs/`)**: redactados los 3 contratos espejo `spec.md` tras auditar `api-tamanaco/src/payments/`, `front-tamanaco/src/app/features/finances/` y `sql/create.sql`.
+- **Decisiones tomadas** (confirmadas con Product Owner):
+  - Saldo y morosidad (**Opción A**): `balance = SUM(pagos) - SUM(cargos no cancelados)`; pasa a `Moroso` si `balance < -creditLimit` y vuelve a `Al día` si `balance >= -creditLimit`. `statusAccount`: `ACTIVE` | `SUSPENDED` | `CLOSED`.
+  - Catálogo `Product` reutilizable con precio base (`productPrice`) **sobreescribible** en cada cargo (`chargeAmount > 0`) según cancha/club o marca; arco XOR `Product`/`Participation` (`UNIQUE` 1:1); estados de `Charge`: `PENDING`, `PARTIAL`, `PAID`, `CANCELLED`.
+  - Imputación híbrida (**Opción A**): manual explícita (`allocations`) o **FIFO** automática; excedente queda como saldo a favor y se auto-aplica a cargos futuros; `PATCH`/`DELETE` de cargo o pago revierte atómicamente `PaymentAllocation` y recalcula `Charge`, `Account.balance` y `PlayerStatus`.
+  - Moneda: `Account`/`Charge`/`Payment.paymentAmount` operan siempre en `USD`; `Payment.badge` representa la **divisa del pago** (`USD`, `VES`, `EUR`); `Payment.bolivarExchange` es la tasa ingresada por el `ADMIN`. Semilla SQL idempotente `sql/insert-payment-methods.sql` con `UNIQUE (typeMethod)`.
+  - Pantallas y RBAC: 4 vistas en `/backoffice/finances/**` (`ADMIN` CRUD completo, `STAFF` solo lectura) bajo prefijo backend `/finances` (sin colisión con `/accounts` de RBAC), más permiso `payments:read_self` y vista de perfil propio `/my-profile` para `PLAYER` con sus cargos pendientes y completados.
+- **Verificación y SQA**: 3/3 fichas creadas en Notion, ficha maestra `Prototipo Pagos` actualizada y 3/3 contratos `spec.md` sincronizados bidireccionalmente.
+- **Pendientes / Bloqueos**: **Esperando aprobación humana de Gate 1** sobre `SPEC-016`, `SPEC-017` y `SPEC-018` antes de pasar a Equipo 2 (Diseño). (Nota menor: la propiedad de texto `Spec en Git` en Notion no pudo fijarse vía MCP por una validación de nombre con espacios; la ruta exacta quedó registrada en el cuerpo de cada ficha.)
+
+---
+
 ## 2026-12-25 — [SPEC-013..015] Implementación, Verificación Paralela y SQA en Verde (RBAC Básico — Módulo Cuentas)
 - **Equipo / Fase**: Equipo 3 (Implementación + Verificadores solo-lectura) + Equipo 4 (SQA Estático y Dinámico)
 - **Rama / PR**: `feature/SPEC-013-015-rbac-basic` (commits trazados por spec: `SPEC-013`, `SPEC-014`, `SPEC-015` + endurecimiento de verificadores y corrección SQA)
