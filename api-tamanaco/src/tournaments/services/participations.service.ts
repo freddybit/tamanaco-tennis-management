@@ -8,6 +8,7 @@ import { DataSource, EntityManager } from 'typeorm';
 import { Tournament } from '../entities/tournament.entity';
 import { Participation } from '../entities/participation.entity';
 import { Match } from '../entities/match.entity';
+import { PlayerMatch } from '../entities/player-match.entity';
 import { Double } from '../../players/entities/double.entity';
 import { PlayerDouble } from '../../players/entities/player-double.entity';
 import { Player } from '../../players/entities/player.entity';
@@ -415,15 +416,35 @@ export class ParticipationsService {
         );
       };
 
-      const hasPlayedMatch = matches.some(
-        (m) =>
-          involvesParticipation(m) &&
-          TERMINAL_MATCH_STATUSES.has(latestMatchStatusName(m.recordStatusMatches)),
-      );
+      const hasPlayedMatch = matches.some((m) => {
+        if (!involvesParticipation(m)) return false;
+        const st = latestMatchStatusName(m.recordStatusMatches);
+        return TERMINAL_MATCH_STATUSES.has(st) && st !== 'BYE';
+      });
       if (hasPlayedMatch) {
         throw new ConflictException(
           `La inscripción #${parKey} ya tiene partidos disputados y no puede eliminarse.`,
         );
+      }
+
+      // Clean up orphaned PlayerMatch slots & BYE winners in unplayed matches
+      for (const m of matches) {
+        if (!involvesParticipation(m)) continue;
+        for (const pm of m.playerMatches ?? []) {
+          const matchesEntity =
+            participation.player_profileKey != null
+              ? pm.player_profileKey === participation.player_profileKey
+              : pm.double_doubleKey === participation.double_doubleKey;
+          if (matchesEntity) {
+            await queryRunner.manager.delete(PlayerMatch, {
+              playerMatchKey: pm.playerMatchKey,
+            });
+          }
+        }
+        if (m.winnerParticipationKey === parKey) {
+          m.winnerParticipationKey = null;
+          await queryRunner.manager.save(Match, m);
+        }
       }
 
       const affectedAccountKeys = [

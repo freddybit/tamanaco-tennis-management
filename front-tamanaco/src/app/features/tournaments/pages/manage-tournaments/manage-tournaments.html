@@ -39,6 +39,12 @@
         <option value="SINGLES">Singles</option>
         <option value="DOUBLES">Dobles</option>
       </select>
+      <select [ngModel]="categoryFilter()" (ngModelChange)="categoryFilter.set($event)" aria-label="Filtrar por categoría">
+        <option value="">Todas las categorías</option>
+        @for (c of categories(); track c.catKey) {
+          <option [value]="c.catKey">{{ c.categoryName }}</option>
+        }
+      </select>
     </div>
   </section>
 
@@ -104,23 +110,24 @@
     @if (modalError()) {
       <div class="modal-error" role="alert">{{ modalError() }}</div>
     }
-    <div class="form-grid">
-      <label class="span-2"><span>Nombre del torneo</span><input type="text" [ngModel]="formName()" (ngModelChange)="formName.set($event)" /></label>
+    <form class="form-grid" [formGroup]="form" (ngSubmit)="saveTournament()">
+      <label class="span-2"><span>Nombre del torneo</span><input type="text" maxlength="100" formControlName="tourName" /></label>
       <label><span>Modalidad</span>
-        <select [ngModel]="formModality()" (ngModelChange)="formModality.set($event)">
+        <select formControlName="modality">
           <option value="SINGLES">Singles</option>
           <option value="DOUBLES">Dobles</option>
         </select>
+        @if (editingHasParticipants()) { <small class="muted">No editable con inscritos</small> }
       </label>
       <label><span>Categoría</span>
-        <select [ngModel]="formCategoryKey()" (ngModelChange)="formCategoryKey.set($event ? +$event : null)">
+        <select formControlName="categoryKey">
           <option [ngValue]="null">Selecciona...</option>
-          @for (c of categories(); track c.catKey) { <option [value]="c.catKey">{{ c.categoryName }}</option> }
+          @for (c of categories(); track c.catKey) { <option [ngValue]="c.catKey">{{ c.categoryName }}</option> }
         </select>
       </label>
-      <label><span>Cuota inscripción (USD)</span><input type="number" min="0" step="0.01" [ngModel]="formFee()" (ngModelChange)="formFee.set(+$event)" /></label>
+      <label><span>Cuota inscripción (USD)</span><input type="text" inputmode="decimal" formControlName="defaultFee" /></label>
       <label><span>Estado</span>
-        <select [ngModel]="formStatus()" (ngModelChange)="formStatus.set($event)">
+        <select formControlName="status">
           <option value="DRAFT">Borrador</option>
           <option value="OPEN">Inscripciones abiertas</option>
           <option value="IN_PROGRESS">En curso</option>
@@ -128,15 +135,15 @@
           <option value="CANCELLED">Cancelado</option>
         </select>
       </label>
-      <label><span>Fecha inicio</span><input type="date" [ngModel]="formStart()" (ngModelChange)="formStart.set($event)" /></label>
-      <label><span>Fecha cierre</span><input type="date" [ngModel]="formEnd()" (ngModelChange)="formEnd.set($event)" /></label>
-      <label class="span-2"><span>Descripción</span><textarea rows="2" [ngModel]="formDesc()" (ngModelChange)="formDesc.set($event)"></textarea></label>
+      <label><span>Fecha inicio</span><input type="date" formControlName="startDate" /></label>
+      <label><span>Fecha cierre</span><input type="date" formControlName="endDate" /></label>
+      <label class="span-2"><span>Descripción</span><textarea rows="2" formControlName="tourDescription"></textarea></label>
       <footer class="span-2 modal-actions">
         <button type="button" class="btn-edit" (click)="modalOpen.set(false)">Cancelar</button>
-        <button type="button" class="btn-primary" [disabled]="isSubmitting()" (click)="saveTournament()">
+        <button type="submit" class="btn-primary" [disabled]="isSubmitting() || form.invalid">
           {{ isSubmitting() ? 'Guardando...' : 'Guardar torneo' }}
         </button>
       </footer>
-    </div>
+    </form>
   </app-finance-modal>
 </article>

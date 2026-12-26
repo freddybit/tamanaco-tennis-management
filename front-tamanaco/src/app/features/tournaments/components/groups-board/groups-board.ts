@@ -1,7 +1,8 @@
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { FinanceModal } from '../../../finances/components/finance-modal/finance-modal';
 import type {
+  GroupStandings,
   MatchNode,
   StageStandings,
   TiebreakerCriterion,
@@ -17,7 +18,7 @@ import {
 
 @Component({
   selector: 'app-groups-board',
-  imports: [FormsModule, FinanceModal],
+  imports: [FormsModule, ReactiveFormsModule, FinanceModal],
   templateUrl: './groups-board.html',
   styleUrl: './groups-board.css',
 })
@@ -36,15 +37,20 @@ export class GroupsBoard {
   readonly errorMessage = signal<string | null>(null);
 
   readonly configModalOpen = signal<boolean>(false);
+  readonly tiebreakModalGroup = signal<GroupStandings | null>(null);
+  readonly manualRanks = signal<Record<number, number>>({});
   readonly promoteTargetKey = signal<number | null>(null);
   readonly swapPick = signal<{ stageKey: number; parKey: number; label: string } | null>(null);
 
-  readonly pointsWin = signal(3);
-  readonly pointsLoss = signal(1);
-  readonly pointsWoWin = signal(3);
-  readonly pointsWoLoss = signal(0);
-  readonly advanceCount = signal(2);
-  readonly bestRunnersUpCount = signal(0);
+  readonly cfgForm = new FormGroup({
+    pointsWin: new FormControl<number>(3, { nonNullable: true, validators: [Validators.required, Validators.min(0)] }),
+    pointsLoss: new FormControl<number>(1, { nonNullable: true, validators: [Validators.required, Validators.min(0)] }),
+    pointsWoWin: new FormControl<number>(3, { nonNullable: true, validators: [Validators.required, Validators.min(0)] }),
+    pointsWoLoss: new FormControl<number>(0, { nonNullable: true, validators: [Validators.required, Validators.min(0)] }),
+    advanceCount: new FormControl<number>(2, { nonNullable: true, validators: [Validators.required, Validators.min(1)] }),
+    bestRunnersUpCount: new FormControl<number>(0, { nonNullable: true, validators: [Validators.required, Validators.min(0)] }),
+  });
+
   readonly tiebreakers = signal<TiebreakerCriterion[]>([
     'POINTS',
     'HEAD_TO_HEAD',
@@ -97,11 +103,8 @@ export class GroupsBoard {
 
     effect(() => {
       const stage = this.currentStage();
-      if (stage) {
-        this.loadStandings(stage.tournamentStageKey);
-      } else {
-        this.standings.set(null);
-      }
+      if (stage) this.loadStandings(stage.tournamentStageKey);
+      else this.standings.set(null);
     });
   }
 
@@ -121,20 +124,42 @@ export class GroupsBoard {
   }
 
   matchesForGroup(groupStageKey: number): MatchNode[] {
-    const node = this.graph().stages.find((s) => s.tournamentStageKey === groupStageKey);
-    return node?.matches ?? [];
+    return this.graph().stages.find((s) => s.tournamentStageKey === groupStageKey)?.matches ?? [];
+  }
+
+  matrixMatch(groupStageKey: number, rowParKey: number, colParKey: number): MatchNode | null {
+    if (rowParKey === colParKey) return null;
+    return (
+      this.matchesForGroup(groupStageKey).find((m) => {
+        const keys = m.slots.map((s) => s.participationKey);
+        return keys.includes(rowParKey) && keys.includes(colParKey);
+      }) ?? null
+    );
+  }
+
+  matrixLabel(m: MatchNode | null, rowParKey: number): string {
+    if (!m) return '—';
+    if (m.sets.length > 0) {
+      const isSlot1 = m.slots[0]?.participationKey === rowParKey;
+      return m.sets
+        .map((s) => (isSlot1 ? `${s.gamesPlayerOne}-${s.gamesPlayerTwo}` : `${s.gamesPlayerTwo}-${s.gamesPlayerOne}`))
+        .join(' ');
+    }
+    return m.status === 'WALKOVER' ? 'WO' : m.status === 'RETIRED' ? 'RET' : 'vs';
   }
 
   openConfig(): void {
     const stage = this.currentStage();
     if (!stage) return;
     const cfg = stage.stageConfig ?? {};
-    this.pointsWin.set(cfg.pointsWin ?? 3);
-    this.pointsLoss.set(cfg.pointsLoss ?? 1);
-    this.pointsWoWin.set(cfg.pointsWalkoverWin ?? 3);
-    this.pointsWoLoss.set(cfg.pointsWalkoverLoss ?? 0);
-    this.advanceCount.set(cfg.advanceCount ?? 2);
-    this.bestRunnersUpCount.set(cfg.bestRunnersUpCount ?? 0);
+    this.cfgForm.reset({
+      pointsWin: cfg.pointsWin ?? 3,
+      pointsLoss: cfg.pointsLoss ?? 1,
+      pointsWoWin: cfg.pointsWalkoverWin ?? 3,
+      pointsWoLoss: cfg.pointsWalkoverLoss ?? 0,
+      advanceCount: cfg.advanceCount ?? 2,
+      bestRunnersUpCount: cfg.bestRunnersUpCount ?? 0,
+    });
     this.tiebreakers.set(
       cfg.tiebreakers?.length
         ? [...cfg.tiebreakers]
@@ -153,27 +178,59 @@ export class GroupsBoard {
 
   saveConfig(): void {
     const stage = this.currentStage();
-    if (!stage) return;
+    if (!stage || this.cfgForm.invalid) return;
+    const v = this.cfgForm.getRawValue();
     this.tournamentsService
       .updateStage(this.tourKey(), stage.tournamentStageKey, {
         stageConfig: {
           ...stage.stageConfig,
-          pointsWin: this.pointsWin(),
-          pointsLoss: this.pointsLoss(),
-          pointsWalkoverWin: this.pointsWoWin(),
-          pointsWalkoverLoss: this.pointsWoLoss(),
-          advanceCount: this.advanceCount(),
-          bestRunnersUpCount: this.bestRunnersUpCount(),
+          pointsWin: v.pointsWin,
+          pointsLoss: v.pointsLoss,
+          pointsWalkoverWin: v.pointsWoWin,
+          pointsWalkoverLoss: v.pointsWoLoss,
+          advanceCount: v.advanceCount,
+          bestRunnersUpCount: v.bestRunnersUpCount,
           tiebreakers: this.tiebreakers(),
         },
       })
       .subscribe({
         next: () => {
           this.configModalOpen.set(false);
-          this.loadStandings(stage.tournamentStageKey);
           this.changed.emit();
         },
         error: (err) => this.errorMessage.set(err?.error?.message || 'Error al guardar reglas.'),
+      });
+  }
+
+  openManualTiebreak(g: GroupStandings): void {
+    const map: Record<number, number> = {};
+    g.rows.forEach((r) => {
+      map[r.participationKey] = r.manualTiebreakRank ?? r.position;
+    });
+    this.manualRanks.set(map);
+    this.tiebreakModalGroup.set(g);
+  }
+
+  setRank(parKey: number, val: number): void {
+    this.manualRanks.update((m) => ({ ...m, [parKey]: Math.max(1, Number(val) || 1) }));
+  }
+
+  saveManualTiebreak(): void {
+    const stage = this.currentStage();
+    const g = this.tiebreakModalGroup();
+    if (!stage || !g) return;
+    const rankings = g.rows.map((r) => ({
+      participationKey: r.participationKey,
+      rank: this.manualRanks()[r.participationKey] ?? r.position,
+    }));
+    this.tournamentsService
+      .setManualTiebreak(this.tourKey(), stage.tournamentStageKey, rankings)
+      .subscribe({
+        next: (updated) => {
+          this.standings.set(updated);
+          this.tiebreakModalGroup.set(null);
+        },
+        error: (err) => this.errorMessage.set(err?.error?.message || 'Error al guardar desempate manual.'),
       });
   }
 
@@ -201,7 +258,6 @@ export class GroupsBoard {
         next: () => {
           this.swapPick.set(null);
           this.changed.emit();
-          this.loadStandings(stage.tournamentStageKey);
         },
         error: (err) => {
           this.swapPick.set(null);

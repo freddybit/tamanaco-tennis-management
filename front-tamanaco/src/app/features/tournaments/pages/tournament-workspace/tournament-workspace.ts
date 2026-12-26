@@ -120,10 +120,10 @@ export class TournamentWorkspace implements OnInit {
 
     if (this.players().length === 0) {
       this.tournamentsService.getPlayers().subscribe({
-        next: (rows: any[]) => {
+        next: (rows) => {
           this.players.set(
             (rows ?? []).map((r) => {
-              const sortedStatuses = [...(r.playerStatus ?? [])].sort((a: any, b: any) => {
+              const sortedStatuses = [...(r.playerStatus ?? [])].sort((a, b) => {
                 const diff =
                   new Date(b.playerStatusDate ?? 0).getTime() -
                   new Date(a.playerStatusDate ?? 0).getTime();

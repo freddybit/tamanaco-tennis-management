@@ -109,6 +109,34 @@ export class ProgressionService {
     return affected;
   }
 
+  /**
+   * Reverts downstream slots previously filled by this match when reverting it to PENDING/CANCELLED.
+   * Rejects with 409 if any downstream match has already been played.
+   */
+  async clearPropagatedSlots(manager: EntityManager, match: Match): Promise<void> {
+    for (const [targetKey, targetSlot] of [
+      [match.nextWinnerMatchKey, match.nextWinnerSlot],
+      [match.nextLoserMatchKey, match.nextLoserSlot],
+    ] as Array<[number | null, number | null]>) {
+      if (!targetKey || !targetSlot) continue;
+      const targetMatch = await manager.findOne(Match, {
+        where: { matchKey: targetKey },
+        relations: { recordStatusMatches: { matchStatus: true } },
+      });
+      if (!targetMatch) continue;
+      const targetStatus = latestMatchStatusName(targetMatch.recordStatusMatches);
+      if (TERMINAL_MATCH_STATUSES.has(targetStatus) && targetStatus !== 'BYE') {
+        throw new ConflictException(
+          `El partido siguiente #${targetKey} ya tiene resultado registrado (${targetStatus}); reviértelo primero.`,
+        );
+      }
+      await manager.delete(PlayerMatch, {
+        match_matchKey: targetKey,
+        slotNumber: targetSlot,
+      });
+    }
+  }
+
   async promoteStage(
     tourKey: number,
     sourceStageKey: number,

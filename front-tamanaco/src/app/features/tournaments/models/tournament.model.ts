@@ -251,3 +251,15 @@ export interface PlayerOption {
   docNumber?: string | null;
   statusName?: string;
 }
+
+export interface PlayerDetailsApiItem {
+  profileKey: number;
+  firstName: string;
+  firstLastname: string;
+  identityDocument?: { docNumber?: string | null } | null;
+  playerStatus?: Array<{
+    playerStatusKey?: number;
+    playerStatusDate?: string;
+    status?: { statusName?: string } | null;
+  }>;
+}

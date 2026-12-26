@@ -7,7 +7,7 @@ import type {
   EntryType,
   MatchSetScore,
   ParticipationDetail,
-  PlayerOption,
+  PlayerDetailsApiItem,
   PlayerTournamentView,
   StageConfig,
   StageControlMode,
@@ -268,7 +268,7 @@ export class TournamentsService {
     return this.http.get<CategoryOption[]>(`${environment.apiUrl}/tennis-categories`);
   }
 
-  getPlayers(): Observable<PlayerOption[]> {
-    return this.http.get<PlayerOption[]>(`${environment.apiUrl}/players/details`);
+  getPlayers(): Observable<PlayerDetailsApiItem[]> {
+    return this.http.get<PlayerDetailsApiItem[]>(`${environment.apiUrl}/players/details`);
   }
 }

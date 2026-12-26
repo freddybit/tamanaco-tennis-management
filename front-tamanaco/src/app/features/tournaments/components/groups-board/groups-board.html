@@ -5,12 +5,7 @@
     <header class="groups-toolbar">
       <div class="stage-picker">
         @for (st of groupStages(); track st.tournamentStageKey) {
-          <button
-            type="button"
-            class="chip"
-            [class.active]="currentStage()?.tournamentStageKey === st.tournamentStageKey"
-            (click)="selectedStageKey.set(st.tournamentStageKey)"
-          >
+          <button type="button" class="chip" [class.active]="currentStage()?.tournamentStageKey === st.tournamentStageKey" (click)="selectedStageKey.set(st.tournamentStageKey)">
             {{ st.stageName }}
           </button>
         }
@@ -19,32 +14,27 @@
       <div class="tool-actions">
         <button type="button" class="btn-secondary" (click)="openConfig()">Reglas y desempates</button>
         @if (currentStage()?.format === 'SWISS') {
-          <button type="button" class="btn-primary" (click)="nextSwissRound()">+ Siguiente ronda Suiza</button>
+          <button type="button" class="btn-primary" (click)="nextSwissRound()">+ Ronda Suiza</button>
         }
         @if (knockoutTargets().length > 0) {
           <select [ngModel]="promoteTargetKey()" (ngModelChange)="promoteTargetKey.set($event ? +$event : null)">
             <option [ngValue]="null">Promover hacia...</option>
             @for (t of knockoutTargets(); track t.tournamentStageKey) {
-              <option [value]="t.tournamentStageKey">{{ t.stageName }}</option>
+              <option [ngValue]="t.tournamentStageKey">{{ t.stageName }}</option>
             }
           </select>
-          <button type="button" class="btn-primary" [disabled]="!promoteTargetKey()" (click)="promote()">
-            Promover clasificados
-          </button>
+          <button type="button" class="btn-primary" [disabled]="!promoteTargetKey()" (click)="promote()">Promover</button>
         }
       </div>
     </header>
 
     @if (swapPick(); as pick) {
       <div class="swap-banner">
-        Intercambio activo: selecciona el segundo participante para cambiar con <b>{{ pick.label }}</b>.
+        Intercambio: elige el segundo participante para cambiar con <b>{{ pick.label }}</b>.
         <button type="button" class="btn-link" (click)="swapPick.set(null)">Cancelar</button>
       </div>
     }
-
-    @if (errorMessage()) {
-      <div class="alert-error" role="alert">{{ errorMessage() }}</div>
-    }
+    @if (errorMessage()) { <div class="alert-error" role="alert">{{ errorMessage() }}</div> }
 
     @if (loading()) {
       <div class="empty-card">Calculando tablas de posiciones...</div>
@@ -52,43 +42,60 @@
       <div class="groups-grid">
         @for (g of st.groups; track g.groupStageKey) {
           <article class="group-card">
-            <h3>{{ g.groupName }}</h3>
+            <header class="group-head">
+              <h3>{{ g.groupName }}</h3>
+              <button type="button" class="btn-swap" (click)="openManualTiebreak(g)">Desempate manual</button>
+            </header>
             <div class="table-scroll">
               <table class="st-table">
-                <thead>
-                  <tr>
-                    <th>#</th><th>Participante</th><th>PJ</th><th>G-P</th><th>Sets</th><th>Games</th><th>Pts</th><th></th>
-                  </tr>
-                </thead>
+                <thead><tr><th>#</th><th>Participante</th><th>PJ</th><th>G-P</th><th>Sets</th><th>Gms</th><th>Pts</th><th></th></tr></thead>
                 <tbody>
                   @for (r of g.rows; track r.participationKey) {
                     <tr [class.qualified]="r.qualified" [class.tied]="r.isTied">
                       <td>{{ r.position }}</td>
                       <td class="name-cell">
                         {{ r.label }}
-                        @if (r.qualifiedVia === 'BEST_RUNNER_UP') { <span class="badge-ru">Mejor 2°/3°</span> }
-                        @if (r.isTied) { <span class="badge-tie">Empate</span> }
+                        @if (r.qualifiedVia === 'BEST_RUNNER_UP') { <span class="badge-ru">M2°</span> }
+                        @if (r.isTied) { <span class="badge-tie">Emp</span> }
                       </td>
-                      <td>{{ r.played }}</td>
-                      <td>{{ r.won }}-{{ r.lost }}</td>
+                      <td>{{ r.played }}</td><td>{{ r.won }}-{{ r.lost }}</td>
                       <td>{{ r.setsDiff >= 0 ? '+' : '' }}{{ r.setsDiff }}</td>
                       <td>{{ r.gamesDiff >= 0 ? '+' : '' }}{{ r.gamesDiff }}</td>
                       <td class="pts">{{ r.points }}</td>
                       <td>
-                        <button
-                          type="button"
-                          class="btn-swap"
-                          [class.selected]="swapPick()?.parKey === r.participationKey"
-                          (click)="onSwapClick(g.groupStageKey, r.participationKey, r.label)"
-                        >
-                          Swap
-                        </button>
+                        <button type="button" class="btn-swap" [class.selected]="swapPick()?.parKey === r.participationKey" (click)="onSwapClick(g.groupStageKey, r.participationKey, r.label)">Swap</button>
                       </td>
                     </tr>
                   }
                 </tbody>
               </table>
             </div>
+
+            @if (currentStage()?.format === 'ROUND_ROBIN' && g.rows.length >= 2) {
+              <div class="matrix-wrap">
+                <h4>Matriz cruzada</h4>
+                <div class="table-scroll">
+                  <table class="mx-table">
+                    <thead><tr><th></th>@for (c of g.rows; track c.participationKey) { <th>{{ c.position }}</th> }</tr></thead>
+                    <tbody>
+                      @for (r of g.rows; track r.participationKey) {
+                        <tr>
+                          <th>{{ r.position }}</th>
+                          @for (c of g.rows; track c.participationKey) {
+                            <td [class.diag]="r.participationKey === c.participationKey">
+                              @if (r.participationKey === c.participationKey) { · }
+                              @else if (matrixMatch(g.groupStageKey, r.participationKey, c.participationKey); as mm) {
+                                <button type="button" class="mx-btn" (click)="matchSelected.emit(mm)">{{ matrixLabel(mm, r.participationKey) }}</button>
+                              } @else { — }
+                            </td>
+                          }
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            }
 
             <div class="group-matches">
               <h4>Partidos ({{ matchesForGroup(g.groupStageKey).length }})</h4>
@@ -97,9 +104,7 @@
                   <span>{{ m.slots[0].label }} vs {{ m.slots[1].label }}</span>
                   <strong>{{ m.sets.length > 0 ? formatSetSummary(m.sets) : (statusLabels[m.status] || m.status) }}</strong>
                 </button>
-              } @empty {
-                <p class="muted">Sin partidos generados aún.</p>
-              }
+              } @empty { <p class="muted">Sin partidos generados aún.</p> }
             </div>
           </article>
         }
@@ -107,20 +112,20 @@
     }
   }
 
-  <app-finance-modal [open]="configModalOpen()" title="Reglas y desempates de la fase" size="md" (closed)="configModalOpen.set(false)">
-    <div class="cfg-form">
+  <app-finance-modal [open]="configModalOpen()" title="Reglas y desempates" size="md" (closed)="configModalOpen.set(false)">
+    <form class="cfg-form" [formGroup]="cfgForm" (ngSubmit)="saveConfig()">
       <div class="row-4">
-        <label><span>Pts Victoria</span><input type="number" min="0" [ngModel]="pointsWin()" (ngModelChange)="pointsWin.set(+$event)" /></label>
-        <label><span>Pts Derrota</span><input type="number" min="0" [ngModel]="pointsLoss()" (ngModelChange)="pointsLoss.set(+$event)" /></label>
-        <label><span>Pts WO (+)</span><input type="number" min="0" [ngModel]="pointsWoWin()" (ngModelChange)="pointsWoWin.set(+$event)" /></label>
-        <label><span>Pts WO (-)</span><input type="number" min="0" [ngModel]="pointsWoLoss()" (ngModelChange)="pointsWoLoss.set(+$event)" /></label>
+        <label><span>Victoria</span><input type="number" min="0" formControlName="pointsWin" /></label>
+        <label><span>Derrota</span><input type="number" min="0" formControlName="pointsLoss" /></label>
+        <label><span>WO (+)</span><input type="number" min="0" formControlName="pointsWoWin" /></label>
+        <label><span>WO (-)</span><input type="number" min="0" formControlName="pointsWoLoss" /></label>
       </div>
       <div class="row-2">
-        <label><span>Clasifican por grupo</span><input type="number" min="1" [ngModel]="advanceCount()" (ngModelChange)="advanceCount.set(+$event)" /></label>
-        <label><span>Mejores 2dos / 3ros</span><input type="number" min="0" [ngModel]="bestRunnersUpCount()" (ngModelChange)="bestRunnersUpCount.set(+$event)" /></label>
+        <label><span>Clasif./grupo</span><input type="number" min="1" formControlName="advanceCount" /></label>
+        <label><span>Mejores 2°/3°</span><input type="number" min="0" formControlName="bestRunnersUpCount" /></label>
       </div>
       <div class="tb-list">
-        <h4>Orden de criterios de desempate</h4>
+        <h4>Orden de desempates</h4>
         @for (c of tiebreakers(); track c; let i = $index) {
           <div class="tb-row">
             <span><b>{{ i + 1 }}.</b> {{ tiebreakerLabels[c] }}</span>
@@ -133,8 +138,25 @@
       </div>
       <footer class="actions">
         <button type="button" class="btn-secondary" (click)="configModalOpen.set(false)">Cancelar</button>
-        <button type="button" class="btn-primary" (click)="saveConfig()">Guardar y recalcular</button>
+        <button type="submit" class="btn-primary" [disabled]="cfgForm.invalid">Guardar</button>
       </footer>
-    </div>
+    </form>
+  </app-finance-modal>
+
+  <app-finance-modal [open]="tiebreakModalGroup() !== null" title="Desempate manual" [subtitle]="tiebreakModalGroup()?.groupName || ''" size="sm" (closed)="tiebreakModalGroup.set(null)">
+    @if (tiebreakModalGroup(); as g) {
+      <div class="cfg-form">
+        @for (r of g.rows; track r.participationKey) {
+          <div class="tb-row">
+            <span>{{ r.label }}</span>
+            <input type="number" min="1" style="width:68px" [ngModel]="manualRanks()[r.participationKey]" (ngModelChange)="setRank(r.participationKey, $event)" />
+          </div>
+        }
+        <footer class="actions">
+          <button type="button" class="btn-secondary" (click)="tiebreakModalGroup.set(null)">Cancelar</button>
+          <button type="button" class="btn-primary" (click)="saveManualTiebreak()">Aplicar orden</button>
+        </footer>
+      </div>
+    }
   </app-finance-modal>
 </section>

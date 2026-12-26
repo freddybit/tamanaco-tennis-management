@@ -479,6 +479,13 @@ export class StageEngineService {
   }
 
   async swapParticipants(tourKey: number, dto: SwapParticipantsDto) {
+    if (
+      dto.sourceStageKey === dto.targetStageKey &&
+      dto.sourceParticipationKey === dto.targetParticipationKey
+    ) {
+      throw new BadRequestException('No puedes intercambiar un participante consigo mismo.');
+    }
+
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
@@ -589,7 +596,18 @@ export class StageEngineService {
             touched = true;
           }
         }
-        if (touched) updatedMatches += 1;
+        if (touched) {
+          if (match.isBye) {
+            if (match.winnerParticipationKey === dto.sourceParticipationKey) {
+              match.winnerParticipationKey = dto.targetParticipationKey;
+              await queryRunner.manager.save(Match, match);
+            } else if (match.winnerParticipationKey === dto.targetParticipationKey) {
+              match.winnerParticipationKey = dto.sourceParticipationKey;
+              await queryRunner.manager.save(Match, match);
+            }
+          }
+          updatedMatches += 1;
+        }
       }
 
       await queryRunner.commitTransaction();

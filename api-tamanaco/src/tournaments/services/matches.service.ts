@@ -40,18 +40,26 @@ export class MatchesService {
       }
       seenNumbers.add(s.setNumber);
 
-      if (s.gamesPlayerOne > s.gamesPlayerTwo) {
-        setsWon1 += 1;
-      } else if (s.gamesPlayerTwo > s.gamesPlayerOne) {
-        setsWon2 += 1;
-      } else if (s.tieBreak || s.superTieBreak) {
+      if (s.tieBreak || s.superTieBreak) {
         if (s.tiePlayerOne == null || s.tiePlayerTwo == null) {
           throw new BadRequestException(
             `Debes indicar tiePlayerOne y tiePlayerTwo en el set ${s.setNumber} con tie-break.`,
           );
         }
-        const t1 = s.tiePlayerOne;
-        const t2 = s.tiePlayerTwo;
+        if (s.tiePlayerOne < 0 || s.tiePlayerTwo < 0) {
+          throw new BadRequestException(
+            `Los puntos de tie-break del set ${s.setNumber} deben ser >= 0.`,
+          );
+        }
+      }
+
+      if (s.gamesPlayerOne > s.gamesPlayerTwo) {
+        setsWon1 += 1;
+      } else if (s.gamesPlayerTwo > s.gamesPlayerOne) {
+        setsWon2 += 1;
+      } else if (s.tieBreak || s.superTieBreak) {
+        const t1 = s.tiePlayerOne!;
+        const t2 = s.tiePlayerTwo!;
         if (t1 === t2) {
           throw new BadRequestException(
             `El tie-break del set ${s.setNumber} no puede terminar empatado.`,
@@ -223,15 +231,35 @@ export class MatchesService {
     await queryRunner.startTransaction();
 
     try {
+      const locked = await queryRunner.manager.findOne(Match, {
+        where: { matchKey },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!locked) {
+        throw new NotFoundException(`Partido #${matchKey} no encontrado en el torneo #${tourKey}`);
+      }
+
       const match = await queryRunner.manager.findOne(Match, {
         where: { matchKey },
-        relations: { tournamentStage: true },
+        relations: {
+          tournamentStage: true,
+          recordStatusMatches: { matchStatus: true },
+        },
       });
       if (!match || match.tournamentStage?.tournament_tourKey !== tourKey) {
         throw new NotFoundException(`Partido #${matchKey} no encontrado en el torneo #${tourKey}`);
       }
+      if (match.isBye) {
+        throw new BadRequestException(
+          'No se puede modificar el estado de un partido BYE.',
+        );
+      }
 
       if (dto.status === 'PENDING' || dto.status === 'CANCELLED') {
+        if (match.winnerParticipationKey != null) {
+          await this.progressionService.clearPropagatedSlots(queryRunner.manager, match);
+        }
+        await queryRunner.manager.delete(MatchSet, { match_matchKey: matchKey });
         match.winnerParticipationKey = null;
         match.isWalkover = false;
         match.isRetired = false;
@@ -258,7 +286,9 @@ export class MatchesService {
         winnerParticipationKey: match.winnerParticipationKey,
       };
     } catch (error) {
-      await queryRunner.rollbackTransaction();
+      if (queryRunner.isTransactionActive) {
+        await queryRunner.rollbackTransaction();
+      }
       mapPgError(error, 'Error al actualizar el estado del partido');
     } finally {
       await queryRunner.release();

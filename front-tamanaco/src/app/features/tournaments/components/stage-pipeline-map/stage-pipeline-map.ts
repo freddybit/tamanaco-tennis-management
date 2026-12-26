@@ -1,5 +1,5 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { FinanceModal } from '../../../finances/components/finance-modal/finance-modal';
 import type {
   ParticipationDetail,
@@ -18,9 +18,15 @@ import {
   TEMPLATE_OPTIONS,
 } from '../../utils/tournament-labels.util';
 
+interface DagNodePos {
+  stage: TournamentStageNode;
+  x: number;
+  y: number;
+}
+
 @Component({
   selector: 'app-stage-pipeline-map',
-  imports: [FormsModule, FinanceModal],
+  imports: [ReactiveFormsModule, FinanceModal],
   templateUrl: './stage-pipeline-map.html',
   styleUrl: './stage-pipeline-map.css',
 })
@@ -46,23 +52,32 @@ export class StagePipelineMap {
   readonly busy = signal(false);
 
   readonly selectedTemplate = signal<TournamentTemplateType>('GROUPS_TO_KNOCKOUT');
-  readonly templateMode = signal<StageControlMode>('AUTO');
-  readonly groupCount = signal<number>(2);
-  readonly advanceCount = signal<number>(2);
-  readonly bestRunnersUpCount = signal<number>(0);
-  readonly hasThirdPlaceMatch = signal<boolean>(true);
 
-  readonly newStageName = signal<string>('');
-  readonly newStageFormat = signal<StageFormat>('SINGLE_ELIMINATION');
-  readonly newStageMode = signal<StageControlMode>('SEMI_MANUAL');
+  readonly templateForm = new FormGroup({
+    controlMode: new FormControl<StageControlMode>('AUTO', { nonNullable: true }),
+    groupCount: new FormControl<number>(2, { nonNullable: true, validators: [Validators.required, Validators.min(1)] }),
+    advanceCount: new FormControl<number>(2, { nonNullable: true, validators: [Validators.required, Validators.min(1)] }),
+    bestRunnersUpCount: new FormControl<number>(0, { nonNullable: true, validators: [Validators.required, Validators.min(0)] }),
+    hasThirdPlaceMatch: new FormControl<boolean>(true, { nonNullable: true }),
+  });
 
-  readonly linkSourceKey = signal<number | null>(null);
-  readonly linkTargetKey = signal<number | null>(null);
-  readonly linkType = signal<StageLinkType>('QUALIFIERS');
+  readonly stageForm = new FormGroup({
+    stageName: new FormControl<string>('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(100)] }),
+    format: new FormControl<StageFormat>('SINGLE_ELIMINATION', { nonNullable: true }),
+    controlMode: new FormControl<StageControlMode>('SEMI_MANUAL', { nonNullable: true }),
+  });
 
-  readonly directParKey = signal<number | null>(null);
-  readonly directSeed = signal<number | null>(null);
-  readonly directEntryType = signal<'RANKING_BYE' | 'WILDCARD' | 'MANUAL'>('RANKING_BYE');
+  readonly linkForm = new FormGroup({
+    sourceStageKey: new FormControl<number | null>(null, [Validators.required, Validators.min(1)]),
+    targetStageKey: new FormControl<number | null>(null, [Validators.required, Validators.min(1)]),
+    linkType: new FormControl<StageLinkType>('QUALIFIERS', { nonNullable: true }),
+  });
+
+  readonly directForm = new FormGroup({
+    participationKey: new FormControl<number | null>(null, [Validators.required, Validators.min(1)]),
+    entryType: new FormControl<'RANKING_BYE' | 'WILDCARD' | 'MANUAL'>('RANKING_BYE', { nonNullable: true }),
+    seedNumber: new FormControl<number | null>(null, [Validators.min(1)]),
+  });
 
   readonly rootStages = computed(() =>
     this.graph()
@@ -70,16 +85,66 @@ export class StagePipelineMap {
       .sort((a, b) => a.topologicalLevel - b.topologicalLevel || a.stageOrder - b.stageOrder),
   );
 
-  readonly levelColumns = computed(() => {
-    const map = new Map<number, TournamentStageNode[]>();
+  // Deterministic node coordinates + SVG arrow paths between connected DAG stages
+  readonly dagLayout = computed(() => {
+    const W = 276;
+    const H = 166;
+    const X_GAP = 72;
+    const Y_GAP = 26;
+    const PAD = 18;
+
+    const byLevel = new Map<number, TournamentStageNode[]>();
     for (const s of this.rootStages()) {
-      const list = map.get(s.topologicalLevel) ?? [];
+      const list = byLevel.get(s.topologicalLevel) ?? [];
       list.push(s);
-      map.set(s.topologicalLevel, list);
+      byLevel.set(s.topologicalLevel, list);
     }
-    return [...map.entries()]
-      .sort((a, b) => a[0] - b[0])
-      .map(([level, stages]) => ({ level, stages }));
+
+    const levels = [...byLevel.keys()].sort((a, b) => a - b);
+    const nodes: DagNodePos[] = [];
+    const posMap = new Map<number, DagNodePos>();
+    let maxY = H + PAD * 2;
+
+    levels.forEach((lvl, cIdx) => {
+      const list = byLevel.get(lvl) ?? [];
+      list.forEach((stage, rIdx) => {
+        const pos: DagNodePos = {
+          stage,
+          x: PAD + cIdx * (W + X_GAP),
+          y: PAD + rIdx * (H + Y_GAP),
+        };
+        nodes.push(pos);
+        posMap.set(stage.tournamentStageKey, pos);
+        maxY = Math.max(maxY, pos.y + H + PAD);
+      });
+    });
+
+    const edges = this.graph()
+      .links.map((l) => {
+        const src = posMap.get(l.sourceStageKey);
+        const dst = posMap.get(l.targetStageKey);
+        if (!src || !dst) return null;
+        const sx = src.x + W;
+        const sy = src.y + H / 2;
+        const ex = dst.x;
+        const ey = dst.y + H / 2;
+        const mx = (sx + ex) / 2;
+        return {
+          id: l.stageLinkKey,
+          d: `M ${sx} ${sy} C ${mx} ${sy}, ${mx} ${ey}, ${ex} ${ey}`,
+          isLoser: l.linkType === 'LOSERS',
+        };
+      })
+      .filter((e): e is { id: number; d: string; isLoser: boolean } => e !== null);
+
+    return {
+      nodes,
+      edges,
+      width: Math.max(320, PAD * 2 + levels.length * W + Math.max(0, levels.length - 1) * X_GAP),
+      height: maxY,
+      nodeW: W,
+      nodeH: H,
+    };
   });
 
   stageNameById(stageKey: number): string {
@@ -87,18 +152,20 @@ export class StagePipelineMap {
   }
 
   applyTemplate(): void {
+    if (this.templateForm.invalid) return;
+    const v = this.templateForm.getRawValue();
     this.busy.set(true);
     this.errorMessage.set(null);
     this.tournamentsService
       .applyTemplate(this.tourKey(), {
         template: this.selectedTemplate(),
-        controlMode: this.templateMode(),
+        controlMode: v.controlMode,
         assignAllParticipants: true,
         stageConfig: {
-          groupCount: this.groupCount(),
-          advanceCount: this.advanceCount(),
-          bestRunnersUpCount: this.bestRunnersUpCount(),
-          hasThirdPlaceMatch: this.hasThirdPlaceMatch(),
+          groupCount: v.groupCount,
+          advanceCount: v.advanceCount,
+          bestRunnersUpCount: v.bestRunnersUpCount,
+          hasThirdPlaceMatch: v.hasThirdPlaceMatch,
         },
       })
       .subscribe({
@@ -115,20 +182,22 @@ export class StagePipelineMap {
   }
 
   createStage(): void {
-    if (!this.newStageName().trim()) return;
+    if (this.stageForm.invalid) return;
+    const v = this.stageForm.getRawValue();
+    if (!v.stageName.trim()) return;
     this.busy.set(true);
     this.errorMessage.set(null);
     this.tournamentsService
       .createStage(this.tourKey(), {
-        stageName: this.newStageName().trim(),
-        format: this.newStageFormat(),
-        controlMode: this.newStageMode(),
+        stageName: v.stageName.trim(),
+        format: v.format,
+        controlMode: v.controlMode,
         stageOrder: this.rootStages().length + 1,
       })
       .subscribe({
         next: () => {
           this.busy.set(false);
-          this.newStageName.set('');
+          this.stageForm.reset({ stageName: '', format: 'SINGLE_ELIMINATION', controlMode: 'SEMI_MANUAL' });
           this.stageModalOpen.set(false);
           this.changed.emit();
         },
@@ -140,14 +209,19 @@ export class StagePipelineMap {
   }
 
   createLink(): void {
-    if (!this.linkSourceKey() || !this.linkTargetKey()) return;
+    if (this.linkForm.invalid) return;
+    const v = this.linkForm.getRawValue();
+    if (!v.sourceStageKey || !v.targetStageKey || v.sourceStageKey === v.targetStageKey) {
+      this.errorMessage.set('Las fases origen y destino deben ser distintas.');
+      return;
+    }
     this.busy.set(true);
     this.errorMessage.set(null);
     this.tournamentsService
       .createLink(this.tourKey(), {
-        sourceStageKey: this.linkSourceKey()!,
-        targetStageKey: this.linkTargetKey()!,
-        linkType: this.linkType(),
+        sourceStageKey: v.sourceStageKey,
+        targetStageKey: v.targetStageKey,
+        linkType: v.linkType,
       })
       .subscribe({
         next: () => {
@@ -169,10 +243,10 @@ export class StagePipelineMap {
     });
   }
 
-  generate(stage: TournamentStageNode, forceReset = false): void {
+  generate(stage: TournamentStageNode): void {
     this.busy.set(true);
     this.errorMessage.set(null);
-    this.tournamentsService.generateStage(this.tourKey(), stage.tournamentStageKey, forceReset).subscribe({
+    this.tournamentsService.generateStage(this.tourKey(), stage.tournamentStageKey, false).subscribe({
       next: () => {
         this.busy.set(false);
         this.changed.emit();
@@ -191,7 +265,8 @@ export class StagePipelineMap {
     });
   }
 
-  changeMode(stage: TournamentStageNode, mode: StageControlMode): void {
+  changeMode(stage: TournamentStageNode, event: Event): void {
+    const mode = (event.target as HTMLSelectElement).value as StageControlMode;
     this.tournamentsService
       .updateStage(this.tourKey(), stage.tournamentStageKey, { controlMode: mode })
       .subscribe({
@@ -209,24 +284,24 @@ export class StagePipelineMap {
 
   assignDirectParticipant(): void {
     const target = this.directEntryStage();
-    const parKey = this.directParKey();
-    if (!target || !parKey) return;
+    if (!target || this.directForm.invalid) return;
+    const v = this.directForm.getRawValue();
+    if (!v.participationKey) return;
     this.busy.set(true);
     this.errorMessage.set(null);
     this.tournamentsService
       .assignParticipants(this.tourKey(), target.tournamentStageKey, [
         {
-          participationKey: parKey,
-          seedNumber: this.directSeed(),
-          entryType: this.directEntryType(),
+          participationKey: v.participationKey,
+          seedNumber: v.seedNumber,
+          entryType: v.entryType,
         },
       ])
       .subscribe({
         next: () => {
           this.busy.set(false);
           this.directEntryStage.set(null);
-          this.directParKey.set(null);
-          this.directSeed.set(null);
+          this.directForm.reset({ participationKey: null, entryType: 'RANKING_BYE', seedNumber: null });
           this.changed.emit();
         },
         error: (err) => {

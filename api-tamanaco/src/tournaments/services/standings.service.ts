@@ -1,7 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { DataSource, In } from 'typeorm';
 import { Tournament } from '../entities/tournament.entity';
 import { TournamentStage } from '../entities/tournament-stage.entity';
+import { StageParticipation } from '../entities/stage-participation';
 import { Participation } from '../entities/participation.entity';
 import {
   DEFAULT_STAGE_CONFIG,
@@ -480,21 +481,43 @@ export class StandingsService {
   }
 
   async setManualTiebreak(tourKey: number, stageKey: number, dto: ManualTiebreakDto) {
-    const stage = await this.dataSource.manager.findOne(TournamentStage, {
-      where: { tournamentStageKey: stageKey, tournament_tourKey: tourKey },
-      relations: { SubStages: true },
-    });
-    if (!stage) throw new NotFoundException(`Fase #${stageKey} no encontrada`);
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
 
-    const scopeIds = [stageKey, ...(stage.SubStages ?? []).map((s) => s.tournamentStageKey)];
-    for (const item of dto.rankings) {
-      await this.dataSource.manager
-        .createQueryBuilder()
-        .update('stageparticipation')
-        .set({ manualTiebreakRank: item.rank })
-        .where('participation_parkey = :pk', { pk: item.participationKey })
-        .andWhere('tournamentstage_tournamentstagekey IN (:...scopeIds)', { scopeIds })
-        .execute();
+    try {
+      const stage = await queryRunner.manager.findOne(TournamentStage, {
+        where: { tournamentStageKey: stageKey, tournament_tourKey: tourKey },
+        relations: { SubStages: true },
+      });
+      if (!stage) throw new NotFoundException(`Fase #${stageKey} no encontrada`);
+
+      const scopeIds = [stageKey, ...(stage.SubStages ?? []).map((s) => s.tournamentStageKey)];
+
+      for (const item of dto.rankings) {
+        const sp = await queryRunner.manager.findOne(StageParticipation, {
+          where: {
+            Participation_parKey: item.participationKey,
+            TournamentStage_tournamentStageKey: In(scopeIds),
+          },
+        });
+        if (!sp) {
+          throw new BadRequestException(
+            `La inscripción #${item.participationKey} no pertenece a la fase #${stageKey}.`,
+          );
+        }
+        sp.manualTiebreakRank = item.rank;
+        await queryRunner.manager.save(StageParticipation, sp);
+      }
+
+      await queryRunner.commitTransaction();
+    } catch (error) {
+      if (queryRunner.isTransactionActive) {
+        await queryRunner.rollbackTransaction();
+      }
+      throw error;
+    } finally {
+      await queryRunner.release();
     }
 
     return await this.getStageStandings(tourKey, stageKey);

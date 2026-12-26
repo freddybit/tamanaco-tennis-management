@@ -166,7 +166,11 @@ export class TournamentsService {
     if (dto.status !== undefined) existing.status = dto.status;
     if (dto.modality !== undefined) existing.modality = dto.modality;
     if (dto.defaultFee !== undefined) existing.defaultFee = roundMoney(dto.defaultFee);
-    if (dto.categoryKey !== undefined) existing.tennisCategory_catKey = dto.categoryKey;
+    if (dto.categoryKey !== undefined) {
+      existing.tennisCategory_catKey = dto.categoryKey;
+      // Clear loaded relation so TypeORM persists the updated scalar FK column
+      (existing as { tennisCategory?: unknown }).tennisCategory = undefined;
+    }
 
     try {
       await this.tournamentRepository.save(existing);
@@ -186,9 +190,10 @@ export class TournamentsService {
       where: { tournamentStage: { tournament_tourKey: tourKey } },
       relations: { recordStatusMatches: { matchStatus: true } },
     });
-    const hasPlayedMatch = matches.some((m) =>
-      TERMINAL_MATCH_STATUSES.has(latestMatchStatusName(m.recordStatusMatches)),
-    );
+    const hasPlayedMatch = matches.some((m) => {
+      const st = latestMatchStatusName(m.recordStatusMatches);
+      return TERMINAL_MATCH_STATUSES.has(st) && st !== 'BYE';
+    });
     if (hasPlayedMatch) {
       throw new ConflictException(
         `El torneo #${tourKey} tiene partidos finalizados y no puede eliminarse.`,
