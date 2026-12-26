@@ -1,13 +1,18 @@
 <article class="table-container">
   <section class="table-toolbar">
-    <input
-      type="text"
-      placeholder="Buscar por jugador, cédula o nro. de cuenta..."
-      [value]="table.getState().globalFilter ?? ''"
-      (input)="onSearch($event)"
-      class="search-input"
-      aria-label="Buscar cuentas corrientes"
-    />
+    <div class="search-box">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" />
+      </svg>
+      <input
+        type="text"
+        placeholder="Buscar por jugador, cédula o nro. de cuenta..."
+        [value]="table.getState().globalFilter ?? ''"
+        (input)="onSearch($event)"
+        class="search-input"
+        aria-label="Buscar cuentas corrientes"
+      />
+    </div>
     <div class="results-count">
       <strong>{{ table.getPrePaginationRowModel().rows.length }}</strong>
       cuentas encontradas
@@ -27,13 +32,7 @@
                 (click)="header.column.getToggleSortingHandler()?.($event)"
               >
                 @if (!header.isPlaceholder) {
-                  <ng-container
-                    *flexRender="
-                      header.column.columnDef.header;
-                      props: header.getContext();
-                      let headerCell
-                    "
-                  >
+                  <ng-container *flexRender="header.column.columnDef.header; props: header.getContext(); let headerCell">
                     {{ headerCell }}
                   </ng-container>
                   {{ sortIndicator(header.column.getIsSorted()) }}
@@ -48,9 +47,14 @@
           <tr (click)="viewAccount(row.original.accountKey)" class="clickable-row">
             @for (cell of row.getVisibleCells(); track cell.id) {
               <td>
-                @if (cell.column.id === 'balance') {
+                @if (cell.column.id === 'playerName') {
+                  <div class="player-cell">
+                    <span class="mini-avatar">{{ row.original.initials }}</span>
+                    <strong>{{ row.original.playerName }}</strong>
+                  </div>
+                } @else if (cell.column.id === 'balance') {
                   <span
-                    class="money-cell"
+                    class="money-pill"
                     [class.negative]="row.original.balance < 0"
                     [class.positive]="row.original.balance > 0"
                   >
@@ -59,34 +63,27 @@
                 } @else if (cell.column.id === 'creditLimit') {
                   {{ row.original.creditLimit | currency: 'USD' : 'symbol' : '1.2-2' }}
                 } @else if (cell.column.id === 'accountNumber') {
-                  #{{ row.original.accountNumber }}
+                  <span class="acc-num">#{{ row.original.accountNumber }}</span>
                 } @else if (cell.column.id === 'delinquencyStatus') {
                   <span
                     class="status-pill"
                     [class.pill-delinquent]="row.original.delinquencyStatus === 'Moroso'"
                     [class.pill-ok]="row.original.delinquencyStatus === 'Al día'"
                   >
+                    <span class="dot"></span>
                     {{ row.original.delinquencyStatus }}
                   </span>
                 } @else if (cell.column.id === 'actions') {
-                  <div class="actions-cell">
-                    <button
-                      type="button"
-                      class="btn-view"
-                      title="Ver estado de cuenta"
-                      (click)="$event.stopPropagation(); viewAccount(row.original.accountKey)"
-                    >
-                      Ver cuenta
-                    </button>
-                  </div>
-                } @else {
-                  <ng-container
-                    *flexRender="
-                      cell.column.columnDef.cell;
-                      props: cell.getContext();
-                      let renderCell
-                    "
+                  <button
+                    type="button"
+                    class="btn-view"
+                    title="Ver estado de cuenta"
+                    (click)="$event.stopPropagation(); viewAccount(row.original.accountKey)"
                   >
+                    Ver cuenta →
+                  </button>
+                } @else {
+                  <ng-container *flexRender="cell.column.columnDef.cell; props: cell.getContext(); let renderCell">
                     {{ renderCell }}
                   </ng-container>
                 }
@@ -106,9 +103,7 @@
 
   <footer class="pagination-bar">
     <div class="pagination-info">
-      Página
-      <strong>{{ table.getState().pagination.pageIndex + 1 }}</strong>
-      de
+      Página <strong>{{ table.getState().pagination.pageIndex + 1 }}</strong> de
       <strong>{{ table.getPageCount() || 1 }}</strong>
       ({{ table.getPrePaginationRowModel().rows.length }} registros en total)
     </div>
@@ -124,7 +119,6 @@
         <option [value]="10">10 filas</option>
         <option [value]="20">20 filas</option>
       </select>
-
       <button type="button" class="btn-page" [disabled]="!table.getCanPreviousPage()" (click)="table.setPageIndex(0)">«</button>
       <button type="button" class="btn-page" [disabled]="!table.getCanPreviousPage()" (click)="table.previousPage()">‹ Anterior</button>
       <button type="button" class="btn-page" [disabled]="!table.getCanNextPage()" (click)="table.nextPage()">Siguiente ›</button>

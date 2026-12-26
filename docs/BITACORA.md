@@ -21,6 +21,26 @@
 
 ---
 
+## 2026-12-25 — [UI-FINANCES] Modales y Mejora Visual UI/UX del Módulo de Finanzas
+- **Equipo / Fase**: Equipo 3 — Implementación Frontend (`front-tamanaco/`)
+- **Rama / PR**: `feat/finances-ui-modals-ux` (creada desde `dev`)
+- **Spec / Diseño**: Evolución UX de `SPEC-018`
+- **Cambios realizados**:
+  - **Nuevos componentes y utilidades (`front-tamanaco/src/app/features/finances/`)**:
+    - `components/finance-modal/`: modal reutilizable (`open`, `title`, `subtitle`, `size`, `closed`) con backdrop blur, animación suave, cierre por `Escape` o clic fuera.
+    - `components/finances-nav/`: sub-navegación segmentada (`Cuentas corrientes`, `Productos`, `Historial de pagos`) con paleta oficial Club Tamanaco (`--deep-color`, `--btn-color`, `--background-color`).
+    - `utils/finance-labels.util.ts`: etiquetas en español (`Pendiente`, `Abonado`, `Pagado`, `Anulado`, `Activa`, `Suspendida`, `Cerrada`), iniciales de avatar y porcentaje de progreso para cargos parciales.
+  - **Modales in-place (sin redirecciones)**:
+    - `ManageProducts`: **Nuevo producto** y **Editar** ahora abren `FinanceModal` con `ProductCreateForm` directamente sobre la tabla (rutas `/products/new` y `/:id/edit` siguen operativas como fallback).
+    - `AccountDetails`: los formularios **Generar cargo**, **Registrar / Editar pago** y **Ajustar cuenta** pasaron a `FinanceModal`; se agregó cálculo en vivo de equivalente en `Bs.` cuando `badge === 'VES'` y resumen en vivo de imputación manual / saldo a favor.
+    - `ManagePayments`: **Registrar pago** ahora abre `FinanceModal` con validación, guarda `isSubmitting` y preview en vivo en `Bs.`.
+  - **Pulido visual**: paleta unificada Royal Navy/Blue en `ManageFinances` (KPIs con íconos SVG y hover), `FinancesPlayerTable` (avatar de iniciales, píldoras de saldo, punto indicador de estado), `AccountDetails` y `PlayerSelfProfile` (hero con gradiente, banner de salud financiera, etiquetas en español y barras de progreso).
+  - **Pruebas**: agregado `manage-products.spec.ts` verificando creación y edición vía modal.
+- **Verificación y SQA**: `tsc -p tsconfig.app.json --noEmit` (0 errores), `ng build --configuration development` (0 errores, 0 warnings, 3 rutas prerenderizadas), Vitest **`12/12` suites, `34/34` tests PASSED**.
+- **Pendientes / Bloqueos**: Pendiente revisión del usuario para abrir y mergear PR de `feat/finances-ui-modals-ux` hacia `dev`.
+
+---
+
 ## 2026-12-25 — [SPEC-016..018] Implementación, Verificación Paralela y SQA en Verde (Módulo de Pagos / Finanzas)
 - **Equipo / Fase**: Equipo 3 (Implementación + Verificadores solo-lectura) + Equipo 4 (SQA Estático y Dinámico)
 - **Rama / PR**: `feature/SPEC-016-018-payments-module` (commits trazados: `250ac64`, `96b54c0`, `c262d90`, `6d2345d`, `da4f649` + cierre documental)

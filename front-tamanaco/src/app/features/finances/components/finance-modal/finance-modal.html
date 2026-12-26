@@ -1,0 +1,28 @@
+@if (open()) {
+  <div
+    class="modal-backdrop"
+    role="dialog"
+    aria-modal="true"
+    [attr.aria-label]="title()"
+    (click)="onBackdropClick($event)"
+  >
+    <div class="modal-dialog modal-{{ size() }}">
+      <header class="modal-header">
+        <div>
+          <h2>{{ title() }}</h2>
+          @if (subtitle()) {
+            <p class="modal-subtitle">{{ subtitle() }}</p>
+          }
+        </div>
+        <button type="button" class="modal-close" aria-label="Cerrar ventana" (click)="close()">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </header>
+      <div class="modal-body">
+        <ng-content />
+      </div>
+    </div>
+  </div>
+}

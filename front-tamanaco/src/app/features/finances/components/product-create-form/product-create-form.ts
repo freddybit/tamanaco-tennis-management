@@ -11,16 +11,22 @@ import type { CreateProductPayload, ProductItem } from '../../../../shared/model
 export class ProductCreateForm {
   readonly initialProduct = input<ProductItem | null>(null);
   readonly isSubmitting = input<boolean>(false);
+  readonly showCancel = input<boolean>(false);
   readonly submitProduct = output<CreateProductPayload>();
+  readonly cancelled = output<void>();
 
   readonly form = new FormGroup({
     productDescription: new FormControl('', {
       nonNullable: true,
-      validators: [Validators.required, Validators.maxLength(255)],
+      validators: [Validators.required, Validators.pattern(/\S+/), Validators.maxLength(255)],
     }),
     productPrice: new FormControl<number>(0, {
       nonNullable: true,
-      validators: [Validators.required, Validators.min(0)],
+      validators: [
+        Validators.required,
+        Validators.min(0),
+        Validators.pattern(/^\d+(\.\d{1,2})?$/),
+      ],
     }),
     productObservation: new FormControl('', { nonNullable: true }),
     productDate: new FormControl(new Date().toISOString().slice(0, 10), {
@@ -33,18 +39,27 @@ export class ProductCreateForm {
     effect(() => {
       const product = this.initialProduct();
       if (product) {
-        this.form.patchValue({
+        this.form.reset({
           productDescription: product.productDescription,
           productPrice: product.productPrice,
           productObservation: product.productObservation ?? '',
-          productDate: product.productDate ? product.productDate.slice(0, 10) : new Date().toISOString().slice(0, 10),
+          productDate: product.productDate
+            ? product.productDate.slice(0, 10)
+            : new Date().toISOString().slice(0, 10),
+        });
+      } else {
+        this.form.reset({
+          productDescription: '',
+          productPrice: 0,
+          productObservation: '',
+          productDate: new Date().toISOString().slice(0, 10),
         });
       }
     });
   }
 
   onSubmit(): void {
-    if (this.form.invalid) {
+    if (this.form.invalid || this.isSubmitting()) {
       this.form.markAllAsTouched();
       return;
     }
@@ -56,5 +71,9 @@ export class ProductCreateForm {
       productObservation: raw.productObservation.trim() || null,
       productDate: new Date(`${raw.productDate}T12:00:00Z`).toISOString(),
     });
+  }
+
+  onCancel(): void {
+    this.cancelled.emit();
   }
 }

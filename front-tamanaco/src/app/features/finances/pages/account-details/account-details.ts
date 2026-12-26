@@ -1,10 +1,17 @@
 import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { FinancesService } from '../../services/finances.service';
 import { AuthService } from '../../../auth/services/auth.service';
+import { FinanceModal } from '../../components/finance-modal/finance-modal';
+import {
+  accountStatusLabel,
+  chargeProgressPercent,
+  chargeStatusLabel,
+  getInitials,
+} from '../../utils/finance-labels.util';
 import type {
   AccountStatus,
   AvailableParticipation,
@@ -19,7 +26,7 @@ import type {
 
 @Component({
   selector: 'app-account-details',
-  imports: [RouterLink, ReactiveFormsModule, FormsModule, CurrencyPipe, DatePipe],
+  imports: [RouterLink, ReactiveFormsModule, FormsModule, CurrencyPipe, DatePipe, DecimalPipe, FinanceModal],
   templateUrl: './account-details.html',
   styleUrl: './account-details.css',
 })
@@ -42,7 +49,13 @@ export class AccountDetails implements OnInit {
   readonly isLoading = signal<boolean>(true);
   readonly isSubmitting = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
+  readonly modalError = signal<string | null>(null);
   readonly successMessage = signal<string | null>(null);
+
+  readonly chargeStatusLabel = chargeStatusLabel;
+  readonly accountStatusLabel = accountStatusLabel;
+  readonly getInitials = getInitials;
+  readonly chargeProgressPercent = chargeProgressPercent;
 
   readonly openCharges = computed(() =>
     (this.account()?.charges ?? []).filter(
@@ -50,10 +63,14 @@ export class AccountDetails implements OnInit {
     ),
   );
 
+  readonly manualAllocatedTotal = computed(() =>
+    Object.values(this.manualAllocations()).reduce((sum, v) => sum + (Number.isFinite(v) ? v : 0), 0),
+  );
+
   readonly accountSettingsForm = new FormGroup({
     creditLimit: new FormControl<number>(0, {
       nonNullable: true,
-      validators: [Validators.required, Validators.min(0)],
+      validators: [Validators.required, Validators.min(0), Validators.pattern(/^\d+(\.\d{1,2})?$/)],
     }),
     statusAccount: new FormControl<AccountStatus>('ACTIVE', { nonNullable: true }),
   });
@@ -70,11 +87,7 @@ export class AccountDetails implements OnInit {
     }),
     chargeAmount: new FormControl<number>(0, {
       nonNullable: true,
-      validators: [
-        Validators.required,
-        Validators.min(0.01),
-        Validators.pattern(/^\d+(\.\d{1,2})?$/),
-      ],
+      validators: [Validators.required, Validators.min(0.01), Validators.pattern(/^\d+(\.\d{1,2})?$/)],
     }),
     chargeDate: new FormControl(new Date().toISOString().slice(0, 10), {
       nonNullable: true,
@@ -89,26 +102,40 @@ export class AccountDetails implements OnInit {
     }),
     paymentAmount: new FormControl<number>(0, {
       nonNullable: true,
-      validators: [Validators.required, Validators.min(0.01)],
+      validators: [Validators.required, Validators.min(0.01), Validators.pattern(/^\d+(\.\d{1,2})?$/)],
     }),
     badge: new FormControl<CurrencyBadge>('USD', { nonNullable: true }),
     bolivarExchange: new FormControl<number>(1, {
       nonNullable: true,
-      validators: [Validators.required, Validators.min(0.01)],
+      validators: [Validators.required, Validators.min(0.01), Validators.pattern(/^\d+(\.\d{1,2})?$/)],
     }),
     transmitter: new FormControl('', {
       nonNullable: true,
-      validators: [Validators.required, Validators.maxLength(100)],
+      validators: [Validators.required, Validators.pattern(/\S+/), Validators.maxLength(100)],
     }),
     receptor: new FormControl('Club Tamanaco', {
       nonNullable: true,
-      validators: [Validators.required, Validators.maxLength(100)],
+      validators: [Validators.required, Validators.pattern(/\S+/), Validators.maxLength(100)],
     }),
     paymentDate: new FormControl(new Date().toISOString().slice(0, 10), {
       nonNullable: true,
       validators: [Validators.required],
     }),
   });
+
+  get vesEquivalent(): number | null {
+    const raw = this.paymentForm.getRawValue();
+    if (raw.badge !== 'VES') return null;
+    const amount = Number(raw.paymentAmount);
+    const rate = Number(raw.bolivarExchange);
+    if (!Number.isFinite(amount) || !Number.isFinite(rate) || amount <= 0 || rate <= 0) return null;
+    return Number((amount * rate).toFixed(2));
+  }
+
+  get manualCreditSurplus(): number {
+    const amount = Number(this.paymentForm.controls.paymentAmount.value) || 0;
+    return Math.max(0, Number((amount - this.manualAllocatedTotal()).toFixed(2)));
+  }
 
   ngOnInit(): void {
     this.loadAll();
@@ -162,8 +189,10 @@ export class AccountDetails implements OnInit {
 
   openPanel(panel: 'charge' | 'payment' | 'settings'): void {
     this.errorMessage.set(null);
+    this.modalError.set(null);
     this.successMessage.set(null);
     this.editingPayment.set(null);
+
     if (panel === 'charge') {
       const firstProduct = this.products()[0];
       this.chargeForm.reset({
@@ -187,7 +216,20 @@ export class AccountDetails implements OnInit {
         paymentDate: new Date().toISOString().slice(0, 10),
       });
     }
+    if (panel === 'settings' && this.account()) {
+      this.accountSettingsForm.reset({
+        creditLimit: this.account()!.creditLimit,
+        statusAccount: this.account()!.statusAccount as AccountStatus,
+      });
+    }
     this.activePanel.set(panel);
+  }
+
+  closePanel(): void {
+    if (this.isSubmitting()) return;
+    this.activePanel.set('none');
+    this.editingPayment.set(null);
+    this.modalError.set(null);
   }
 
   onOriginChange(): void {
@@ -206,12 +248,7 @@ export class AccountDetails implements OnInit {
         chargeAmount: 0,
       });
     }
-    this.errorMessage.set(null);
-  }
-
-  closePanel(): void {
-    this.activePanel.set('none');
-    this.editingPayment.set(null);
+    this.modalError.set(null);
   }
 
   onProductChange(): void {
@@ -243,11 +280,12 @@ export class AccountDetails implements OnInit {
     if (!acc || this.isSubmitting()) return;
     if (this.accountSettingsForm.invalid) {
       this.accountSettingsForm.markAllAsTouched();
-      this.errorMessage.set('Revisa el límite de crédito (debe ser mayor o igual a 0).');
+      this.modalError.set('Revisa el límite de crédito (mayor o igual a 0, máx. 2 decimales).');
       return;
     }
 
     const raw = this.accountSettingsForm.getRawValue();
+    this.modalError.set(null);
     this.isSubmitting.set(true);
     this.financesService
       .updateAccount(acc.accountKey, {
@@ -263,7 +301,7 @@ export class AccountDetails implements OnInit {
         },
         error: (err) => {
           this.isSubmitting.set(false);
-          this.errorMessage.set(err?.error?.message || 'Error al actualizar la cuenta.');
+          this.modalError.set(err?.error?.message || 'Error al actualizar la cuenta.');
         },
       });
   }
@@ -272,28 +310,28 @@ export class AccountDetails implements OnInit {
     const acc = this.account();
     if (!acc || this.isSubmitting()) return;
 
-    this.errorMessage.set(null);
+    this.modalError.set(null);
     const raw = this.chargeForm.getRawValue();
 
     if (raw.origin === 'product') {
       const productKey = Number(raw.product_productKey);
       if (!Number.isInteger(productKey) || productKey <= 0) {
         this.chargeForm.controls.product_productKey.markAsTouched();
-        this.errorMessage.set('Debes seleccionar un producto válido para emitir el cargo.');
+        this.modalError.set('Debes seleccionar un producto válido para emitir el cargo.');
         return;
       }
     } else {
       const partKey = Number(raw.participation_parKey);
       if (!Number.isInteger(partKey) || partKey <= 0) {
         this.chargeForm.controls.participation_parKey.markAsTouched();
-        this.errorMessage.set('Debes seleccionar una inscripción válida para emitir el cargo.');
+        this.modalError.set('Debes seleccionar una inscripción válida para emitir el cargo.');
         return;
       }
     }
 
     if (this.chargeForm.invalid || Number(raw.chargeAmount) <= 0) {
       this.chargeForm.markAllAsTouched();
-      this.errorMessage.set('Ingresa un monto válido (mayor a 0, máximo 2 decimales) y una fecha.');
+      this.modalError.set('Ingresa un monto válido (mayor a 0, máx. 2 decimales) y una fecha.');
       return;
     }
 
@@ -322,12 +360,13 @@ export class AccountDetails implements OnInit {
       },
       error: (err) => {
         this.isSubmitting.set(false);
-        this.errorMessage.set(err?.error?.message || 'Error al generar el cargo.');
+        this.modalError.set(err?.error?.message || 'Error al generar el cargo.');
       },
     });
   }
 
   startEditPayment(payment: PaymentDetail): void {
+    this.modalError.set(null);
     this.editingPayment.set(payment);
     this.allocationMode.set('FIFO');
     this.manualAllocations.set({});
@@ -347,19 +386,14 @@ export class AccountDetails implements OnInit {
     const acc = this.account();
     if (!acc || this.isSubmitting()) return;
 
-    this.errorMessage.set(null);
+    this.modalError.set(null);
     if (this.paymentForm.invalid) {
       this.paymentForm.markAllAsTouched();
-      this.errorMessage.set('Verifica los campos obligatorios del pago (monto, tasa, método, emisor y receptor).');
+      this.modalError.set('Verifica los campos obligatorios del pago (monto, tasa, método, emisor y receptor).');
       return;
     }
 
     const raw = this.paymentForm.getRawValue();
-    if (!raw.transmitter.trim() || !raw.receptor.trim()) {
-      this.errorMessage.set('Emisor y receptor no pueden estar vacíos.');
-      return;
-    }
-
     let allocations: PaymentAllocationInput[] | undefined;
 
     if (this.allocationMode() === 'MANUAL') {
@@ -373,14 +407,14 @@ export class AccountDetails implements OnInit {
 
       const totalAlloc = allocations.reduce((sum, a) => sum + a.amountApplied, 0);
       if (totalAlloc > Number(raw.paymentAmount) + 0.0001) {
-        this.errorMessage.set('La suma de las imputaciones manuales no puede exceder el monto total del pago.');
+        this.modalError.set('La suma de las imputaciones manuales no puede exceder el monto total del pago.');
         return;
       }
 
       for (const a of allocations) {
         const ch = this.openCharges().find((c) => c.chargeKey === a.chargeKey);
         if (ch && a.amountApplied > ch.balanceRemaining + 0.0001) {
-          this.errorMessage.set(
+          this.modalError.set(
             `El monto imputado al cargo #${a.chargeKey} supera su saldo pendiente ($${ch.balanceRemaining.toFixed(2)}).`,
           );
           return;
@@ -424,7 +458,7 @@ export class AccountDetails implements OnInit {
       },
       error: (err) => {
         this.isSubmitting.set(false);
-        this.errorMessage.set(err?.error?.message || 'Error al guardar el pago.');
+        this.modalError.set(err?.error?.message || 'Error al guardar el pago.');
       },
     });
   }

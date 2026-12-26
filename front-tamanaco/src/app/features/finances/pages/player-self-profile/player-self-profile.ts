@@ -2,6 +2,11 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { FinancesService } from '../../services/finances.service';
 import { AuthService } from '../../../auth/services/auth.service';
+import {
+  chargeProgressPercent,
+  chargeStatusLabel,
+  getInitials,
+} from '../../utils/finance-labels.util';
 import type { PlayerSelfAccount } from '../../../../shared/models/finance.model';
 
 @Component({
@@ -18,6 +23,10 @@ export class PlayerSelfProfile implements OnInit {
   readonly activeTab = signal<'pending' | 'completed'>('pending');
   readonly isLoading = signal<boolean>(true);
   readonly errorMessage = signal<string | null>(null);
+
+  readonly chargeStatusLabel = chargeStatusLabel;
+  readonly getInitials = getInitials;
+  readonly chargeProgressPercent = chargeProgressPercent;
 
   ngOnInit(): void {
     this.loadMyAccount();

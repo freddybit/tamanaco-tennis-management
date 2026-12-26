@@ -1,10 +1,12 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { finalize, forkJoin } from 'rxjs';
 import { FinancesService } from '../../services/finances.service';
 import { AuthService } from '../../../auth/services/auth.service';
+import { FinancesNav } from '../../components/finances-nav/finances-nav';
+import { FinanceModal } from '../../components/finance-modal/finance-modal';
 import type {
   CurrencyBadge,
   FinanceAccountListItem,
@@ -14,7 +16,7 @@ import type {
 
 @Component({
   selector: 'app-manage-payments',
-  imports: [RouterLink, ReactiveFormsModule, CurrencyPipe, DatePipe],
+  imports: [RouterLink, ReactiveFormsModule, CurrencyPipe, DatePipe, DecimalPipe, FinancesNav, FinanceModal],
   templateUrl: './manage-payments.html',
   styleUrl: './manage-payments.css',
 })
@@ -26,9 +28,11 @@ export class ManagePayments implements OnInit {
   readonly paymentMethods = signal<PaymentMethodItem[]>([]);
   readonly accounts = signal<FinanceAccountListItem[]>([]);
   readonly isLoading = signal<boolean>(true);
+  readonly isSubmitting = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
+  readonly modalError = signal<string | null>(null);
   readonly successMessage = signal<string | null>(null);
-  readonly showCreateForm = signal<boolean>(false);
+  readonly showCreateModal = signal<boolean>(false);
 
   readonly filterForm = new FormGroup({
     paymentMethodKey: new FormControl('', { nonNullable: true }),
@@ -48,26 +52,35 @@ export class ManagePayments implements OnInit {
     }),
     paymentAmount: new FormControl<number>(0, {
       nonNullable: true,
-      validators: [Validators.required, Validators.min(0.01)],
+      validators: [Validators.required, Validators.min(0.01), Validators.pattern(/^\d+(\.\d{1,2})?$/)],
     }),
     badge: new FormControl<CurrencyBadge>('USD', { nonNullable: true }),
     bolivarExchange: new FormControl<number>(1, {
       nonNullable: true,
-      validators: [Validators.required, Validators.min(0.01)],
+      validators: [Validators.required, Validators.min(0.01), Validators.pattern(/^\d+(\.\d{1,2})?$/)],
     }),
     transmitter: new FormControl('', {
       nonNullable: true,
-      validators: [Validators.required, Validators.maxLength(100)],
+      validators: [Validators.required, Validators.pattern(/\S+/), Validators.maxLength(100)],
     }),
     receptor: new FormControl('Club Tamanaco', {
       nonNullable: true,
-      validators: [Validators.required, Validators.maxLength(100)],
+      validators: [Validators.required, Validators.pattern(/\S+/), Validators.maxLength(100)],
     }),
     paymentDate: new FormControl(new Date().toISOString().slice(0, 10), {
       nonNullable: true,
       validators: [Validators.required],
     }),
   });
+
+  get vesEquivalent(): number | null {
+    const raw = this.paymentForm.getRawValue();
+    if (raw.badge !== 'VES') return null;
+    const amount = Number(raw.paymentAmount);
+    const rate = Number(raw.bolivarExchange);
+    if (!Number.isFinite(amount) || !Number.isFinite(rate) || amount <= 0 || rate <= 0) return null;
+    return Number((amount * rate).toFixed(2));
+  }
 
   ngOnInit(): void {
     this.loadInitial();
@@ -127,19 +140,40 @@ export class ManagePayments implements OnInit {
     this.applyFilters();
   }
 
-  toggleCreateForm(): void {
-    this.showCreateForm.update((v) => !v);
-    this.errorMessage.set(null);
+  openCreateModal(): void {
+    this.modalError.set(null);
     this.successMessage.set(null);
+    this.paymentForm.reset({
+      account_accountKey: 0,
+      paymentMethod_payMetKey: this.paymentMethods()[0]?.payMetKey ?? 0,
+      paymentAmount: 0,
+      badge: 'USD',
+      bolivarExchange: 1,
+      transmitter: '',
+      receptor: 'Club Tamanaco',
+      paymentDate: new Date().toISOString().slice(0, 10),
+    });
+    this.showCreateModal.set(true);
+  }
+
+  closeCreateModal(): void {
+    if (this.isSubmitting()) return;
+    this.showCreateModal.set(false);
+    this.modalError.set(null);
   }
 
   submitPayment(): void {
+    if (this.isSubmitting()) return;
+    this.modalError.set(null);
+
     if (this.paymentForm.invalid) {
       this.paymentForm.markAllAsTouched();
+      this.modalError.set('Completa todos los campos obligatorios con montos válidos (máx. 2 decimales).');
       return;
     }
+
     const raw = this.paymentForm.getRawValue();
-    this.errorMessage.set(null);
+    this.isSubmitting.set(true);
     this.financesService
       .createPayment({
         account_accountKey: Number(raw.account_accountKey),
@@ -151,15 +185,15 @@ export class ManagePayments implements OnInit {
         receptor: raw.receptor.trim(),
         paymentDate: new Date(`${raw.paymentDate}T12:00:00Z`).toISOString(),
       })
+      .pipe(finalize(() => this.isSubmitting.set(false)))
       .subscribe({
         next: () => {
           this.successMessage.set('Pago registrado exitosamente con imputación FIFO.');
-          this.showCreateForm.set(false);
-          this.paymentForm.patchValue({ paymentAmount: 0, transmitter: '' });
+          this.showCreateModal.set(false);
           this.applyFilters();
         },
         error: (err) => {
-          this.errorMessage.set(err?.error?.message || 'No se pudo registrar el pago.');
+          this.modalError.set(err?.error?.message || 'No se pudo registrar el pago.');
         },
       });
   }
