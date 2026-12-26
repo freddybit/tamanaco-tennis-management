@@ -6,9 +6,18 @@ import {
   ParseIntPipe,
   Patch,
   Query,
+  Res,
+  StreamableFile,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { FinancesAccountsService } from '../services/finances-accounts.service';
+import { StatementExportService } from '../services/statement-export.service';
 import { UpdateFinanceAccountDto } from '../dto/update-finance-account.dto';
+import {
+  SelfAccountQueryDto,
+  StatementExportQueryDto,
+  StatementQueryDto,
+} from '../dto/statement-query.dto';
 import {
   RequireAnyPermission,
   RequirePermissions,
@@ -20,6 +29,7 @@ import type { AuthUserDto } from '../../auth/interfaces/auth.interfaces';
 export class FinancesAccountsController {
   constructor(
     private readonly financesAccountsService: FinancesAccountsService,
+    private readonly statementExportService: StatementExportService,
   ) {}
 
   @RequirePermissions('payments:read')
@@ -30,8 +40,41 @@ export class FinancesAccountsController {
 
   @RequireAnyPermission('payments:read_self', 'payments:read')
   @Get('my-account')
-  async getMyAccount(@CurrentUser() user: AuthUserDto) {
+  async getMyAccount(
+    @CurrentUser() user: AuthUserDto,
+    @Query() _query: SelfAccountQueryDto,
+  ) {
     return await this.financesAccountsService.getMyAccount(user);
+  }
+
+  @RequireAnyPermission('payments:read_self', 'payments:read')
+  @Get('my-account/statement')
+  async getMyStatement(
+    @CurrentUser() user: AuthUserDto,
+    @Query() query: StatementQueryDto,
+  ) {
+    return await this.financesAccountsService.getMyStatement(user, query);
+  }
+
+  @RequireAnyPermission('payments:read_self', 'payments:read')
+  @Get('my-account/statement/export')
+  async exportMyStatement(
+    @CurrentUser() user: AuthUserDto,
+    @Query() query: StatementExportQueryDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    const statement = await this.financesAccountsService.getMyStatement(user, query);
+    const file = await this.statementExportService.exportStatement(
+      statement,
+      query.format,
+    );
+    res.setHeader('Content-Type', file.contentType);
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${file.filename}"`,
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    return new StreamableFile(file.buffer);
   }
 
   @RequirePermissions('payments:read')
@@ -58,6 +101,30 @@ export class FinancesAccountsController {
     @Param('accountKey', ParseIntPipe) accountKey: number,
   ) {
     return await this.financesAccountsService.getAvailableParticipations(accountKey);
+  }
+
+  @RequirePermissions('payments:read')
+  @Get('accounts/:accountKey/statement/export')
+  async exportAccountStatement(
+    @Param('accountKey', ParseIntPipe) accountKey: number,
+    @Query() query: StatementExportQueryDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    const statement = await this.financesAccountsService.getAccountStatementById(
+      accountKey,
+      query,
+    );
+    const file = await this.statementExportService.exportStatement(
+      statement,
+      query.format,
+    );
+    res.setHeader('Content-Type', file.contentType);
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${file.filename}"`,
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    return new StreamableFile(file.buffer);
   }
 
   @RequirePermissions('payments:read')

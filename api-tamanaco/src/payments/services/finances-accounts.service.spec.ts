@@ -225,4 +225,140 @@ describe('FinancesAccountsService (SPEC-016)', () => {
     expect(updated.creditLimit).toBe(100);
     expect(updated.delinquencyStatus).toBe('Al día');
   });
+
+  it('SPEC-024: computes chronological runningBalance excluding CANCELLED charges', async () => {
+    accountRepository.findDetailByPlayerKey.mockResolvedValue(
+      makeAccount({
+        balance: -10,
+        charges: [
+          {
+            chargeKey: 1,
+            chargeAmount: '25.00',
+            chargeDate: new Date('2026-12-01T10:00:00Z'),
+            chargeStatus: 'PARTIAL',
+            paidAmount: '15.00',
+            balanceRemaining: '10.00',
+            currency: 'USD',
+            product_productKey: null,
+            participation_parKey: 7,
+            account_accountKey: 1,
+            participation: { partKey: 7, double_doubleKey: 3, tournament: { tourName: 'Copa Dobles' } },
+            paymentAllocations: [],
+          },
+          {
+            chargeKey: 2,
+            chargeAmount: '40.00',
+            chargeDate: new Date('2026-12-06T10:00:00Z'),
+            chargeStatus: 'CANCELLED',
+            paidAmount: '0.00',
+            balanceRemaining: '0.00',
+            currency: 'USD',
+            product_productKey: 1,
+            participation_parKey: null,
+            account_accountKey: 1,
+            product: { productDescription: 'Anulado', productPrice: '40.00' },
+            paymentAllocations: [],
+          },
+        ],
+        payments: [
+          {
+            paymentKey: 1,
+            paymentAmount: '15.00',
+            paymentDate: new Date('2026-12-05T10:00:00Z'),
+            bolivarExchange: '52.50',
+            transmitter: 'Carlos',
+            receptor: 'Club',
+            badge: 'VES',
+            paymentMethod_payMetKey: 2,
+            paymentMethod: { typeMethod: 'Pago Móvil' },
+            account_accountKey: 1,
+            paymentAllocations: [],
+          },
+        ],
+      }) as any,
+    );
+
+    const stmt = await service.getMyStatement(playerUser);
+    expect(accountRepository.findDetailByPlayerKey).toHaveBeenCalledWith(10);
+    expect(stmt.period.openingBalance).toBe(0);
+    expect(stmt.period.closingBalance).toBe(-10);
+    expect(stmt.period.cancelledChargesCount).toBe(1);
+    expect(stmt.totalPending).toBe(10);
+    expect(stmt.movements.map((m) => m.runningBalance)).toEqual([-25, -10, -10]);
+    expect(stmt.movements[0].originLabel).toBe('Torneo Dobles (50/50)');
+    expect(stmt.movements[2].type).toBe('CHARGE_CANCELLED');
+    expect(stmt.movements[2].debitUsd).toBe(0);
+    expect(stmt.movements[2].originalChargeAmount).toBe(40);
+    expect(stmt.payments[0].vesEquivalent).toBe(787.5);
+  });
+
+  it('SPEC-024: computes openingBalance and closingBalance for date range filter', async () => {
+    accountRepository.findDetailByPlayerKey.mockResolvedValue(
+      makeAccount({
+        balance: 20,
+        charges: [
+          {
+            chargeKey: 1,
+            chargeAmount: '60.00',
+            chargeDate: new Date('2026-11-10T10:00:00Z'),
+            chargeStatus: 'PAID',
+            paidAmount: '60.00',
+            balanceRemaining: '0.00',
+            currency: 'USD',
+            product_productKey: 1,
+            participation_parKey: null,
+            account_accountKey: 1,
+            product: { productDescription: 'Nov', productPrice: '60.00' },
+            paymentAllocations: [],
+          },
+          {
+            chargeKey: 2,
+            chargeAmount: '20.00',
+            chargeDate: new Date('2026-12-10T10:00:00Z'),
+            chargeStatus: 'PENDING',
+            paidAmount: '0.00',
+            balanceRemaining: '20.00',
+            currency: 'USD',
+            product_productKey: 2,
+            participation_parKey: null,
+            account_accountKey: 1,
+            product: { productDescription: 'Dic', productPrice: '20.00' },
+            paymentAllocations: [],
+          },
+        ],
+        payments: [
+          {
+            paymentKey: 1,
+            paymentAmount: '100.00',
+            paymentDate: new Date('2026-11-05T10:00:00Z'),
+            bolivarExchange: '1.00',
+            transmitter: 'Carlos',
+            receptor: 'Club',
+            badge: 'USD',
+            paymentMethod_payMetKey: 1,
+            paymentMethod: { typeMethod: 'Zelle' },
+            account_accountKey: 1,
+            paymentAllocations: [],
+          },
+        ],
+      }) as any,
+    );
+
+    const stmt = await service.getMyStatement(playerUser, {
+      fromDate: '2026-12-01',
+      toDate: '2026-12-31',
+    });
+    expect(stmt.period.openingBalance).toBe(40);
+    expect(stmt.period.totalChargesInPeriod).toBe(20);
+    expect(stmt.period.totalPaymentsInPeriod).toBe(0);
+    expect(stmt.period.closingBalance).toBe(20);
+    expect(stmt.movements).toHaveLength(1);
+    expect(stmt.movements[0].description).toBe('Dic');
+  });
+
+  it('SPEC-024: throws NotFoundException on getMyStatement when user has no linked player', async () => {
+    await expect(
+      service.getMyStatement({ ...playerUser, playerKey: null }),
+    ).rejects.toThrow(NotFoundException);
+  });
 });
