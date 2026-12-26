@@ -21,6 +21,32 @@
 
 ---
 
+## 2026-12-25 — [SPEC-016..018] Implementación, Verificación Paralela y SQA en Verde (Módulo de Pagos / Finanzas)
+- **Equipo / Fase**: Equipo 3 (Implementación + Verificadores solo-lectura) + Equipo 4 (SQA Estático y Dinámico)
+- **Rama / PR**: `feature/SPEC-016-018-payments-module` (commits trazados: `250ac64`, `96b54c0`, `c262d90`, `6d2345d`, `da4f649` + cierre documental)
+- **Spec / Diseño**: `docs/specs/SPEC-016-.../{spec,design}.md`, `docs/specs/SPEC-017-.../{spec,design}.md`, `docs/specs/SPEC-018-.../{spec,design}.md`, `docs/adr/0002-payments-ledger-allocations-and-delinquency.md`
+- **Cambios realizados**:
+  - **BD (`sql/` & Infra)**:
+    - `sql/create.sql`: agregado `CONSTRAINT PaymentMethod_TypeMethod_UQ UNIQUE (typeMethod)` alineado 1:1 en `payment-method.entity.ts`.
+    - `sql/insert-payment-methods.sql`: semilla idempotente (`Zelle`, `Pago Móvil`, `Efectivo USD`, `Transferencia Bancaria`).
+    - `sql/insert-rbac.sql`: agregado permiso `payments:read_self` (total: **25 permisos**, asignado a `ADMIN` y `PLAYER`).
+    - `.agents/scripts/init-test-db.js`: actualizado para ejecutar `sql/insert-payment-methods.sql` y comentario de cabecera sincronizado.
+  - **Backend (`api-tamanaco/`)**:
+    - `SPEC-016` (`96b54c0`): `money.util.ts` (centavos), `pg-error.util.ts`, `finance.interfaces.ts`, `finance-mapper.util.ts`, `FinancesLedgerService`, CRUD validado `Product` (`/products`) y `PaymentMethod` (`/payment-methods`) con guarda `409` anti-cascada, y `FinancesAccountsController` bajo `/finances` (`summary`, `my-account`, `accounts`, `accounts/player/:playerKey`, `accounts/:accountKey/available-participations`, `PATCH accounts/:accountKey`) sin colisión con `/accounts` RBAC.
+    - `SPEC-017` (`c262d90`, `da4f649`): `ChargesController`/`ChargesService` (arco XOR `Product` con precio sobreescribible vs `Participation` 1:1 + validación de titularidad, auto-aplicación FIFO de saldo a favor, `PATCH`/`DELETE` atómicos) y refactor `PaymentsController`/`PaymentsService` (DTOs `class-validator`, `ParseIntPipe`, USD + `badge` + `bolivarExchange`, imputación híbrida manual/FIFO, `PATCH`/`DELETE` con reversión atómica, fallback `lastPaymentDate = createdAt` y transición automática `Al día` ↔ `Moroso`).
+    - Endurecimiento (`da4f649`): mapeo PG `22003`→`400`, guardas contra `null` explícito en `Update*`, verificación de existencia dentro del lock en `remove`.
+    - Pruebas Backend: 7 nuevas suites unitarias (`money.util`, `product`, `payment-method`, `finances-accounts`, `finances-ledger`, `charges`, `payments`) y nueva suite E2E `api-tamanaco/test/payments.e2e-spec.ts`.
+  - **Frontend (`front-tamanaco/`)**:
+    - `SPEC-018` (`6d2345d`, `da4f649`): `finance.model.ts`, `FinancesService`, evolución de `AuthService`/`authGuard`/`guestGuard`/`playerSelfGuard`/`Login` para redirigir `PLAYER` a `/my-profile` (`RenderMode.Client`) manteniendo `/backoffice/**` bloqueado; deuda técnica resuelta en `FinancesPlayerTable` (`@angular/router`, `FlexRenderDirective`, `@empty` en filas); 4 vistas backoffice (`ManageFinances`, `AccountDetails`, `ManageProducts`/`CreateProduct`/`ProductCreateForm`, `ManagePayments`) en `app.routes.ts` (`permissionGuard`) y `BackofficeSidebar` (`STAFF` solo lectura, enlace desde `DetailsPlayer`); vista aislada `PlayerSelfProfile` con cargos pendientes y completados propios.
+    - Pruebas Frontend Vitest: actualizadas `auth.service`, `login`, `auth.guard`, `backoffice-sidebar`; nuevas/actualizadas `finances.service`, `finances-player-table`, `player-self-profile`, `manage-finances`, `create-product`, `product-create-form`.
+  - **Notion**: las 3 fichas (`SPEC-016`, `SPEC-017`, `SPEC-018`) y *Prototipo Pagos* movidas a `Listo para Despliegue`.
+- **Verificación y SQA**:
+  - **Verificadores Paralelos Solo-Lectura**: Ronda 1 (`DB: PASS`, `Backend: PASS`, `Frontend: FAIL` — 1 bloqueante de validación `key=0` en `chargeForm`) → corregido + endurecimiento (`da4f649`) → **Ronda 2: `PASS` global (`DB: PASS`, `Backend: PASS`, `Frontend: PASS`, `0` bloqueantes)**.
+  - **SQA Estático + Dinámico**: **`PASS` global (`Static: PASS`, `Dynamic: PASS`, `0` defectos)** — `nest build`: 0, `verify-schema-sync`: `38/38` tablas y `51/51` FKs (`0` errores), `tsc --noEmit`: 0, `ng build --configuration development`: 0 (3 rutas prerenderizadas, 0 warnings `NG8116`), Backend Jest `15/15` suites `73/73` tests, Frontend Vitest `11/11` suites `32/32` tests.
+- **Pendientes / Bloqueos**: Docker Desktop apagado en host local (`localhost:5433` cerrado), por lo que `test/payments.e2e-spec.ts` queda listo para correr en CI o al levantar `docker-compose.test.yml`. Para activar en **Neon dev**: aplicar `CONSTRAINT PaymentMethod_TypeMethod_UQ UNIQUE (typeMethod)`, ejecutar `sql/insert-payment-methods.sql` y re-ejecutar `sql/insert-rbac.sql` (para insertar `payments:read_self` y asignarlo a `ADMIN`/`PLAYER`).
+
+---
+
 ## 2026-12-25 — [DESIGN-016..018] Diseño Técnico y ADR-0002 del Módulo de Pagos / Finanzas (Pendiente Gate 2)
 - **Equipo / Fase**: Equipo 2 — Diseño y Arquitectura (`team-2-design`)
 - **Rama / PR**: `dev` (documentación de diseño antes de Gate 2)

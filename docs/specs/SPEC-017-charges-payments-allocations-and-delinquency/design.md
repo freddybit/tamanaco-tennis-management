@@ -1,7 +1,7 @@
 # [DESIGN-017] Diseño Técnico — Motor Transaccional de Cargos (XOR), Pagos, Imputaciones (FIFO/Manual) y Morosidad Automática
 
 - **Spec asociado**: `docs/specs/SPEC-017-charges-payments-allocations-and-delinquency/spec.md`
-- **Estado**: `Aprobado`
+- **Estado**: `Completado`
 - **Fecha**: 2026-12-25
 - **Autor / Equipo**: Equipo 2 — Diseño y Arquitectura
 - **ADRs relacionados**: `docs/adr/0002-payments-ledger-allocations-and-delinquency.md`

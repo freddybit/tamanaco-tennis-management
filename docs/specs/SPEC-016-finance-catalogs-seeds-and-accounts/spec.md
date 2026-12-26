@@ -1,6 +1,6 @@
 # [SPEC-016] Catálogos Financieros (`Product`, `PaymentMethod`), Semilla SQL y Cuentas Corrientes (`Account`)
 
-- **Estado**: `Aprobado`
+- **Estado**: `Completado`
 - **Fecha**: 2026-12-25
 - **Autor / Equipo**: Equipo 1 — Análisis de Requisitos
 - **Enlace Notion**: https://app.notion.com/p/44239948fd448167bb86dafab29a57d5?pvs=204

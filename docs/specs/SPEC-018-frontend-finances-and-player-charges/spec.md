@@ -1,6 +1,6 @@
 # [SPEC-018] Módulo de Finanzas Backoffice (`ADMIN`/`STAFF`) y Cargos Propios en Perfil de Jugador
 
-- **Estado**: `Aprobado`
+- **Estado**: `Completado`
 - **Fecha**: 2026-12-25
 - **Autor / Equipo**: Equipo 1 — Análisis de Requisitos
 - **Enlace Notion**: https://app.notion.com/p/44239948fd4481328880caf486158d10?pvs=204

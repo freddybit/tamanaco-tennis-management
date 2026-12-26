@@ -1,7 +1,7 @@
 # [DESIGN-016] Diseño Técnico — Catálogos Financieros (`Product`, `PaymentMethod`), Semilla SQL y Cuentas Corrientes (`Account`)
 
 - **Spec asociado**: `docs/specs/SPEC-016-finance-catalogs-seeds-and-accounts/spec.md`
-- **Estado**: `Aprobado`
+- **Estado**: `Completado`
 - **Fecha**: 2026-12-25
 - **Autor / Equipo**: Equipo 2 — Diseño y Arquitectura
 - **ADRs relacionados**: `docs/adr/0002-payments-ledger-allocations-and-delinquency.md`

@@ -1,7 +1,7 @@
 # [DESIGN-018] Diseño Técnico — Módulo de Finanzas Backoffice (`ADMIN`/`STAFF`) y Cargos Propios en Perfil de Jugador
 
 - **Spec asociado**: `docs/specs/SPEC-018-frontend-finances-and-player-charges/spec.md`
-- **Estado**: `Aprobado`
+- **Estado**: `Completado`
 - **Fecha**: 2026-12-25
 - **Autor / Equipo**: Equipo 2 — Diseño y Arquitectura
 - **ADRs relacionados**: `docs/adr/0002-payments-ledger-allocations-and-delinquency.md`

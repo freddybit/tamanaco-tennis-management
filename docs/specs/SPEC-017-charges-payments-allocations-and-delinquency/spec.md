@@ -1,6 +1,6 @@
 # [SPEC-017] Motor Transaccional de Cargos (XOR), Pagos, Imputaciones (FIFO/Manual) y Morosidad Automática
 
-- **Estado**: `Aprobado`
+- **Estado**: `Completado`
 - **Fecha**: 2026-12-25
 - **Autor / Equipo**: Equipo 1 — Análisis de Requisitos
 - **Enlace Notion**: https://app.notion.com/p/44239948fd4481548beeed6980bace9f?pvs=204
