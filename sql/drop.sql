@@ -25,6 +25,7 @@ DROP TABLE IF EXISTS Product CASCADE;
 
 -- 3. Torneo, Fases e Inscripciones
 DROP TABLE IF EXISTS StageParticipation CASCADE;
+DROP TABLE IF EXISTS TournamentStageLink CASCADE;
 DROP TABLE IF EXISTS TournamentStage CASCADE;
 DROP TABLE IF EXISTS Participation CASCADE;
 DROP TABLE IF EXISTS Tournament CASCADE;

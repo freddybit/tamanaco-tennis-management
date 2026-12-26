@@ -116,7 +116,7 @@ describe('ChargesService (SPEC-017)', () => {
     );
   });
 
-  it('rejects duplicate charge for the same participation with 409 Conflict', async () => {
+  it('rejects duplicate charge for the same participation and account with 409 Conflict', async () => {
     ledgerService.lockAccount.mockResolvedValue({
       accountKey: 1,
       statusAccount: 'ACTIVE',
@@ -133,6 +133,48 @@ describe('ChargesService (SPEC-017)', () => {
     await expect(
       service.create({ account_accountKey: 1, participation_parKey: 5 }),
     ).rejects.toThrow(ConflictException);
+  });
+
+  it('allows creating a charge for a player belonging to a Doubles participation', async () => {
+    ledgerService.lockAccount.mockResolvedValue({
+      accountKey: 2,
+      statusAccount: 'ACTIVE',
+      player_profileKey: 20,
+    } as any);
+    queryRunner.manager.findOne.mockImplementation(async (entity: any) => {
+      if (entity === Participation) {
+        return {
+          partKey: 7,
+          tournamentAmount: 50,
+          player_profileKey: null,
+          double: { playerDoubles: [{ player_profileKey: 10 }, { player_profileKey: 20 }] },
+        };
+      }
+      return null;
+    });
+    chargeRepository.findById.mockResolvedValue(
+      new Charge({
+        chargeKey: 100,
+        chargeAmount: 25,
+        chargeDate: new Date(),
+        chargeStatus: 'PENDING',
+        paidAmount: 0,
+        balanceRemaining: 25,
+        currency: 'USD',
+        product_productKey: null,
+        participation_parKey: 7,
+        account_accountKey: 2,
+        paymentAllocations: [],
+      }),
+    );
+
+    const created = await service.create({
+      account_accountKey: 2,
+      participation_parKey: 7,
+      chargeAmount: 25,
+    });
+    expect(created.chargeAmount).toBe(25);
+    expect(created.account_accountKey).toBe(2);
   });
 
   it('cancels a charge atomically removing its allocations and recalculating account', async () => {

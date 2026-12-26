@@ -64,5 +64,6 @@ import { ChargesService } from './services/charges.service';
     PaymentMethodRepository,
     AccountRepository,
   ],
+  exports: [FinancesLedgerService],
 })
 export class PaymentsModule {}

@@ -1,10 +1,11 @@
-import { Check, Column, Entity, JoinColumn, ManyToOne, OneToMany, OneToOne, PrimaryGeneratedColumn } from "typeorm";
+import { Check, Column, Entity, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn, Unique } from "typeorm";
 import { Product } from "./product.entity";
 import { Participation } from "../../tournaments/entities/participation.entity";
 import { Account } from "./account.entity";
 import { PaymentAllocation } from "./payment-allocation.entity";
 
 @Entity('charge')
+@Unique('Charge_Participation_Account_UQ', ['participation_parKey', 'account_accountKey'])
 @Check('Arc_Charge_Product_Participation_Check', '((product_productkey IS NOT NULL AND participation_parkey IS NULL) OR (participation_parkey IS NOT NULL AND product_productkey IS NULL))')
 export class Charge {
 
@@ -32,7 +33,7 @@ export class Charge {
     @Column({ name: 'product_productkey', type: 'int', nullable: true })
     product_productKey!: number | null;
 
-    @Column({ name: 'participation_parkey', type: 'int', nullable: true, unique: true })
+    @Column({ name: 'participation_parkey', type: 'int', nullable: true })
     participation_parKey!: number | null;
 
     @Column({ name: 'account_accountkey', type: 'int' })
@@ -42,7 +43,7 @@ export class Charge {
     @JoinColumn({ name: 'product_productkey' })
     product?: Product | null;
 
-    @OneToOne(() => Participation, (participation) => participation.charge, { nullable: true, onDelete: 'CASCADE' })
+    @ManyToOne(() => Participation, (participation) => participation.charges, { nullable: true, onDelete: 'CASCADE' })
     @JoinColumn({ name: 'participation_parkey' })
     participation?: Participation | null;
 

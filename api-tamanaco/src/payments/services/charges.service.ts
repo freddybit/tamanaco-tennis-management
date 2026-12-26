@@ -68,23 +68,33 @@ export class ChargesService {
       } else {
         const participation = await queryRunner.manager.findOne(Participation, {
           where: { partKey: dto.participation_parKey! },
+          relations: { double: { playerDoubles: true } },
         });
         if (!participation) {
           throw new NotFoundException(
             `Participación #${dto.participation_parKey} no encontrada`,
           );
         }
-        if (participation.player_profileKey !== account.player_profileKey) {
+        const belongsToAccountPlayer =
+          participation.player_profileKey === account.player_profileKey ||
+          (participation.double?.playerDoubles?.some(
+            (pd) => pd.player_profileKey === account.player_profileKey,
+          ) ??
+            false);
+        if (!belongsToAccountPlayer) {
           throw new BadRequestException(
             `La participación #${participation.partKey} no pertenece al jugador titular de la cuenta #${account.accountKey}.`,
           );
         }
         const existingCharge = await queryRunner.manager.findOne(Charge, {
-          where: { participation_parKey: participation.partKey },
+          where: {
+            participation_parKey: participation.partKey,
+            account_accountKey: account.accountKey,
+          },
         });
         if (existingCharge) {
           throw new ConflictException(
-            `La participación #${participation.partKey} ya tiene un cargo asociado (#${existingCharge.chargeKey}).`,
+            `La participación #${participation.partKey} ya tiene un cargo asociado (#${existingCharge.chargeKey}) en la cuenta #${account.accountKey}.`,
           );
         }
         resolvedAmount = roundMoney(dto.chargeAmount ?? participation.tournamentAmount);

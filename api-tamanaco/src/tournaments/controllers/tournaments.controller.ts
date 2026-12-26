@@ -1,7 +1,18 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { TournamentsService } from '../services/tournaments.service';
-import type { CreateTournamentDto } from '../dto/create-tournament.dto';
-import type { UpdateTournamentDto } from '../dto/update-tournament.dto';
+import { CreateTournamentDto } from '../dto/create-tournament.dto';
+import { UpdateTournamentDto } from '../dto/update-tournament.dto';
+import { TournamentsQueryDto } from '../dto/tournaments-query.dto';
 import { RequirePermissions } from '../../auth/decorators/require-permissions.decorator';
 
 @Controller('tournaments')
@@ -16,25 +27,28 @@ export class TournamentsController {
 
   @RequirePermissions('tournaments:read')
   @Get()
-  findAll() {
-    return this.tournamentsService.findAll();
+  findAll(@Query() filters: TournamentsQueryDto) {
+    return this.tournamentsService.findAll(filters);
   }
 
   @RequirePermissions('tournaments:read')
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.tournamentsService.findOne(+id);
+  findOne(@Param('id', ParseIntPipe) id: number) {
+    return this.tournamentsService.findOne(id);
   }
 
   @RequirePermissions('tournaments:update')
   @Patch(':id')
-  update(@Param('id') id: string, @Body() updateTournamentDto: UpdateTournamentDto) {
-    return this.tournamentsService.update(+id, updateTournamentDto);
+  update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() updateTournamentDto: UpdateTournamentDto,
+  ) {
+    return this.tournamentsService.update(id, updateTournamentDto);
   }
 
   @RequirePermissions('tournaments:delete')
   @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.tournamentsService.remove(+id);
+  remove(@Param('id', ParseIntPipe) id: number) {
+    return this.tournamentsService.remove(id);
   }
 }

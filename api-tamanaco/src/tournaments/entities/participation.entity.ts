@@ -34,8 +34,8 @@ export class Participation {
     @OneToOne(() => Stats, (stats) => stats.participation, { cascade: true })
     stats?: Stats | null;
 
-    @OneToOne(() => Charge, (charge) => charge.participation, { cascade: true })
-    charge?: Charge | null;
+    @OneToMany(() => Charge, (charge) => charge.participation, { cascade: true })
+    charges?: Charge[];
 
     @OneToMany(() => StageParticipation, (stageParticipation) => stageParticipation.Participation, { cascade: true })
     StageParticipations?: StageParticipation[];
