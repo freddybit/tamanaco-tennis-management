@@ -7,10 +7,15 @@ import { FinancesService } from '../../services/finances.service';
 import { AuthService } from '../../../auth/services/auth.service';
 import { FinancesNav } from '../../components/finances-nav/finances-nav';
 import { FinanceModal } from '../../components/finance-modal/finance-modal';
+import {
+  extractBlobErrorMessage,
+  triggerBlobDownload,
+} from '../../utils/download-blob.util';
 import type {
   CurrencyBadge,
   FinanceAccountListItem,
   PaymentDetail,
+  PaymentFilterParams,
   PaymentMethodItem,
 } from '../../../../shared/models/finance.model';
 
@@ -27,16 +32,19 @@ export class ManagePayments implements OnInit {
   readonly payments = signal<PaymentDetail[]>([]);
   readonly paymentMethods = signal<PaymentMethodItem[]>([]);
   readonly accounts = signal<FinanceAccountListItem[]>([]);
+  readonly appliedFilters = signal<PaymentFilterParams>({});
   readonly isLoading = signal<boolean>(true);
   readonly isSubmitting = signal<boolean>(false);
+  readonly isExporting = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
   readonly modalError = signal<string | null>(null);
   readonly successMessage = signal<string | null>(null);
   readonly showCreateModal = signal<boolean>(false);
 
   readonly filterForm = new FormGroup({
+    accountKey: new FormControl('', { nonNullable: true }),
     paymentMethodKey: new FormControl('', { nonNullable: true }),
-    badge: new FormControl('', { nonNullable: true }),
+    badge: new FormControl<CurrencyBadge | ''>('', { nonNullable: true }),
     fromDate: new FormControl('', { nonNullable: true }),
     toDate: new FormControl('', { nonNullable: true }),
   });
@@ -111,33 +119,64 @@ export class ManagePayments implements OnInit {
     });
   }
 
-  applyFilters(): void {
+  private readFilters(): PaymentFilterParams {
     const f = this.filterForm.getRawValue();
+    return {
+      accountKey: f.accountKey ? Number(f.accountKey) : undefined,
+      paymentMethodKey: f.paymentMethodKey ? Number(f.paymentMethodKey) : undefined,
+      badge: f.badge || undefined,
+      fromDate: f.fromDate || undefined,
+      toDate: f.toDate || undefined,
+    };
+  }
+
+  applyFilters(): void {
+    const filters = this.readFilters();
     this.isLoading.set(true);
     this.errorMessage.set(null);
 
-    this.financesService
-      .getPayments({
-        paymentMethodKey: f.paymentMethodKey ? Number(f.paymentMethodKey) : undefined,
-        badge: f.badge || undefined,
-        fromDate: f.fromDate || undefined,
-        toDate: f.toDate || undefined,
-      })
-      .subscribe({
-        next: (payments) => {
-          this.payments.set(payments);
-          this.isLoading.set(false);
-        },
-        error: (err) => {
-          this.isLoading.set(false);
-          this.errorMessage.set(err?.error?.message || 'Error al filtrar pagos.');
-        },
-      });
+    this.financesService.getPayments(filters).subscribe({
+      next: (payments) => {
+        this.payments.set(payments);
+        this.appliedFilters.set(filters);
+        this.isLoading.set(false);
+      },
+      error: (err) => {
+        this.isLoading.set(false);
+        this.errorMessage.set(err?.error?.message || 'Error al filtrar pagos.');
+      },
+    });
   }
 
   resetFilters(): void {
-    this.filterForm.reset({ paymentMethodKey: '', badge: '', fromDate: '', toDate: '' });
+    this.filterForm.reset({
+      accountKey: '',
+      paymentMethodKey: '',
+      badge: '',
+      fromDate: '',
+      toDate: '',
+    });
     this.applyFilters();
+  }
+
+  exportFile(format: 'csv' | 'xlsx'): void {
+    if (this.isExporting()) return;
+    this.isExporting.set(true);
+    this.errorMessage.set(null);
+
+    this.financesService
+      .exportPayments(format, this.appliedFilters())
+      .pipe(finalize(() => this.isExporting.set(false)))
+      .subscribe({
+        next: (response) => {
+          triggerBlobDownload(response, `pagos-tamanaco.${format}`);
+        },
+        error: async (err) => {
+          this.errorMessage.set(
+            await extractBlobErrorMessage(err, 'No se pudo exportar el historial de pagos.'),
+          );
+        },
+      });
   }
 
   openCreateModal(): void {

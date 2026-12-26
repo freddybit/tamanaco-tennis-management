@@ -67,6 +67,18 @@
         @if (authService.hasPermission('payments:update')) {
           <button type="button" class="btn-secondary" (click)="openPanel('settings')">Ajustar cuenta</button>
         }
+        <button type="button" class="btn-secondary" [disabled]="isExporting()" (click)="exportStatement('pdf')">
+          {{ isExporting() ? 'Generando...' : 'Estado PDF' }}
+        </button>
+        <button type="button" class="btn-secondary" [disabled]="isExporting()" (click)="exportStatement('csv')">
+          Estado CSV
+        </button>
+        <button type="button" class="btn-mini" [disabled]="isExporting()" (click)="exportAccountCharges('xlsx')">
+          Cargos (.xlsx)
+        </button>
+        <button type="button" class="btn-mini" [disabled]="isExporting()" (click)="exportAccountPayments('xlsx')">
+          Pagos (.xlsx)
+        </button>
       </div>
     </section>
 
@@ -108,7 +120,7 @@
                     </div>
                   }
                 </td>
-                <td>{{ ch.origin === 'product' ? 'Producto' : 'Inscripción' }}</td>
+                <td>{{ chargeOriginLabel(ch) }}</td>
                 <td class="money">{{ ch.chargeAmount | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
                 <td class="money">{{ ch.paidAmount | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
                 <td class="money">{{ ch.balanceRemaining | currency: 'USD' : 'symbol' : '1.2-2' }}</td>

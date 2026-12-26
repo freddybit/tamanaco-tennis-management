@@ -12,6 +12,7 @@ import { AccountDetails } from '../features/finances/pages/account-details/accou
 import { ManageProducts } from '../features/finances/pages/manage-products/manage-products';
 import { CreateProduct } from '../features/finances/pages/create-product/create-product';
 import { ManagePayments } from '../features/finances/pages/manage-payments/manage-payments';
+import { ManageCharges } from '../features/finances/pages/manage-charges/manage-charges';
 import { PlayerSelfProfile } from '../features/finances/pages/player-self-profile/player-self-profile';
 import { authChildGuard, authGuard } from './guards/auth.guard';
 import { guestGuard } from './guards/guest.guard';
@@ -105,6 +106,12 @@ export const routes: Routes = [
         component: CreateProduct,
         canActivate: [permissionGuard],
         data: { permissions: ['payments:update'] },
+      },
+      {
+        path: 'finances/charges',
+        component: ManageCharges,
+        canActivate: [permissionGuard],
+        data: { permissions: ['payments:read'] },
       },
       {
         path: 'finances/payments',

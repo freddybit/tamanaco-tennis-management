@@ -1,10 +1,11 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import type {
   AvailableParticipation,
   ChargeDetail,
+  ChargeFilterParams,
   CreateChargePayload,
   CreatePaymentPayload,
   CreateProductPayload,
@@ -13,9 +14,12 @@ import type {
   FinancesSummary,
   LedgerMutationResult,
   PaymentDetail,
+  PaymentFilterParams,
   PaymentMethodItem,
+  PlayerAccountStatement,
   PlayerSelfAccount,
   ProductItem,
+  StatementFilterParams,
   UpdateChargePayload,
   UpdateFinanceAccountPayload,
   UpdatePaymentPayload,
@@ -91,7 +95,54 @@ export class FinancesService {
     return this.http.get<PaymentMethodItem[]>(`${this.apiUrl}/payment-methods`);
   }
 
+  private buildChargeParams(filters?: ChargeFilterParams): HttpParams {
+    let params = new HttpParams();
+    if (filters?.accountKey) params = params.set('accountKey', String(filters.accountKey));
+    if (filters?.chargeStatus) params = params.set('chargeStatus', filters.chargeStatus);
+    if (filters?.origin) params = params.set('origin', filters.origin);
+    if (filters?.fromDate) params = params.set('fromDate', filters.fromDate);
+    if (filters?.toDate) params = params.set('toDate', filters.toDate);
+    return params;
+  }
+
+  private buildPaymentParams(filters?: PaymentFilterParams): HttpParams {
+    let params = new HttpParams();
+    if (filters?.accountKey) params = params.set('accountKey', String(filters.accountKey));
+    if (filters?.paymentMethodKey) {
+      params = params.set('paymentMethodKey', String(filters.paymentMethodKey));
+    }
+    if (filters?.badge) params = params.set('badge', filters.badge);
+    if (filters?.fromDate) params = params.set('fromDate', filters.fromDate);
+    if (filters?.toDate) params = params.set('toDate', filters.toDate);
+    return params;
+  }
+
+  private buildStatementParams(filters?: StatementFilterParams): HttpParams {
+    let params = new HttpParams();
+    if (filters?.fromDate) params = params.set('fromDate', filters.fromDate);
+    if (filters?.toDate) params = params.set('toDate', filters.toDate);
+    return params;
+  }
+
   // --- Charges ---
+  getCharges(filters?: ChargeFilterParams): Observable<ChargeDetail[]> {
+    return this.http.get<ChargeDetail[]>(`${this.apiUrl}/charges`, {
+      params: this.buildChargeParams(filters),
+    });
+  }
+
+  exportCharges(
+    format: 'csv' | 'xlsx',
+    filters?: ChargeFilterParams,
+  ): Observable<HttpResponse<Blob>> {
+    const params = this.buildChargeParams(filters).set('format', format);
+    return this.http.get(`${this.apiUrl}/charges/export`, {
+      params,
+      responseType: 'blob',
+      observe: 'response',
+    });
+  }
+
   createCharge(payload: CreateChargePayload): Observable<ChargeDetail> {
     return this.http.post<ChargeDetail>(`${this.apiUrl}/charges`, payload);
   }
@@ -104,23 +155,55 @@ export class FinancesService {
     return this.http.delete<LedgerMutationResult>(`${this.apiUrl}/charges/${chargeKey}`);
   }
 
+  // --- Statements (Self & Backoffice) ---
+  getMyStatement(filters?: StatementFilterParams): Observable<PlayerAccountStatement> {
+    return this.http.get<PlayerAccountStatement>(`${this.apiUrl}/finances/my-account/statement`, {
+      params: this.buildStatementParams(filters),
+    });
+  }
+
+  exportMyStatement(
+    format: 'pdf' | 'csv',
+    filters?: StatementFilterParams,
+  ): Observable<HttpResponse<Blob>> {
+    const params = this.buildStatementParams(filters).set('format', format);
+    return this.http.get(`${this.apiUrl}/finances/my-account/statement/export`, {
+      params,
+      responseType: 'blob',
+      observe: 'response',
+    });
+  }
+
+  exportAccountStatement(
+    accountKey: number,
+    format: 'pdf' | 'csv',
+    filters?: StatementFilterParams,
+  ): Observable<HttpResponse<Blob>> {
+    const params = this.buildStatementParams(filters).set('format', format);
+    return this.http.get(`${this.apiUrl}/finances/accounts/${accountKey}/statement/export`, {
+      params,
+      responseType: 'blob',
+      observe: 'response',
+    });
+  }
+
   // --- Payments ---
-  getPayments(filters?: {
-    accountKey?: number;
-    paymentMethodKey?: number;
-    badge?: string;
-    fromDate?: string;
-    toDate?: string;
-  }): Observable<PaymentDetail[]> {
-    let params = new HttpParams();
-    if (filters?.accountKey) params = params.set('accountKey', String(filters.accountKey));
-    if (filters?.paymentMethodKey) {
-      params = params.set('paymentMethodKey', String(filters.paymentMethodKey));
-    }
-    if (filters?.badge) params = params.set('badge', filters.badge);
-    if (filters?.fromDate) params = params.set('fromDate', filters.fromDate);
-    if (filters?.toDate) params = params.set('toDate', filters.toDate);
-    return this.http.get<PaymentDetail[]>(`${this.apiUrl}/payments`, { params });
+  getPayments(filters?: PaymentFilterParams): Observable<PaymentDetail[]> {
+    return this.http.get<PaymentDetail[]>(`${this.apiUrl}/payments`, {
+      params: this.buildPaymentParams(filters),
+    });
+  }
+
+  exportPayments(
+    format: 'csv' | 'xlsx',
+    filters?: PaymentFilterParams,
+  ): Observable<HttpResponse<Blob>> {
+    const params = this.buildPaymentParams(filters).set('format', format);
+    return this.http.get(`${this.apiUrl}/payments/export`, {
+      params,
+      responseType: 'blob',
+      observe: 'response',
+    });
   }
 
   createPayment(payload: CreatePaymentPayload): Observable<PaymentDetail> {
