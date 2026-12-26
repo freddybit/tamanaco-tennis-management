@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -9,16 +8,28 @@ import {
   Patch,
   Post,
   Query,
+  Res,
+  StreamableFile,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { ChargesService } from '../services/charges.service';
+import { FinancesExportService } from '../services/finances-export.service';
 import { CreateChargeDto } from '../dto/create-charge.dto';
 import { UpdateChargeDto } from '../dto/update-charge.dto';
+import {
+  ChargesExportQueryDto,
+  ChargesQueryDto,
+} from '../dto/charges-query.dto';
 import { RequirePermissions } from '../../auth/decorators/require-permissions.decorator';
 import { ChargeFilters } from '../repositories/charge.repository';
+import { parseDateRange } from '../utils/date-range.util';
 
 @Controller('charges')
 export class ChargesController {
-  constructor(private readonly chargesService: ChargesService) {}
+  constructor(
+    private readonly chargesService: ChargesService,
+    private readonly financesExportService: FinancesExportService,
+  ) {}
 
   @RequirePermissions('payments:create')
   @Post()
@@ -27,42 +38,32 @@ export class ChargesController {
   }
 
   @RequirePermissions('payments:read')
+  @Get('export')
+  async exportCharges(
+    @Query() query: ChargesExportQueryDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    const file = await this.financesExportService.exportCharges(query);
+    res.setHeader('Content-Type', file.contentType);
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${file.filename}"`,
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    return new StreamableFile(file.buffer);
+  }
+
+  @RequirePermissions('payments:read')
   @Get()
-  async findAll(
-    @Query('accountKey') accountKeyRaw?: string,
-    @Query('chargeStatus') chargeStatus?: string,
-    @Query('origin') originRaw?: string,
-    @Query('fromDate') fromDateRaw?: string,
-    @Query('toDate') toDateRaw?: string,
-  ) {
-    const filters: ChargeFilters = {};
-    if (accountKeyRaw !== undefined && accountKeyRaw !== '') {
-      const parsed = Number(accountKeyRaw);
-      if (!Number.isInteger(parsed) || parsed <= 0) {
-        throw new BadRequestException('accountKey debe ser un entero positivo.');
-      }
-      filters.accountKey = parsed;
-    }
-    if (chargeStatus) {
-      filters.chargeStatus = chargeStatus;
-    }
-    if (originRaw === 'product' || originRaw === 'participation') {
-      filters.origin = originRaw;
-    }
-    if (fromDateRaw) {
-      const fromDate = new Date(fromDateRaw);
-      if (Number.isNaN(fromDate.getTime())) {
-        throw new BadRequestException('fromDate inválida.');
-      }
-      filters.fromDate = fromDate;
-    }
-    if (toDateRaw) {
-      const toDate = new Date(toDateRaw);
-      if (Number.isNaN(toDate.getTime())) {
-        throw new BadRequestException('toDate inválida.');
-      }
-      filters.toDate = toDate;
-    }
+  async findAll(@Query() query: ChargesQueryDto) {
+    const range = parseDateRange(query.fromDate, query.toDate);
+    const filters: ChargeFilters = {
+      accountKey: query.accountKey,
+      chargeStatus: query.chargeStatus,
+      origin: query.origin,
+      fromDate: range.fromDate,
+      toDate: range.toDate,
+    };
     return await this.chargesService.findAll(filters);
   }
 
