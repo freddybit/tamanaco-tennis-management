@@ -6,10 +6,15 @@ import { ParticipationsService } from './services/participations.service';
 import { TournamentsController } from './controllers/tournaments.controller';
 import { ParticipationsController } from './controllers/participations.controller';
 import { StagesController } from './controllers/stages.controller';
+import { MatchesController } from './controllers/matches.controller';
 import { SeedingService } from './services/seeding.service';
 import { StageEngineService } from './services/stage-engine.service';
 import { StagesService } from './services/stages.service';
 import { TemplateGeneratorService } from './services/template-generator.service';
+import { StandingsService } from './services/standings.service';
+import { ProgressionService } from './services/progression.service';
+import { MatchesService } from './services/matches.service';
+import { TournamentsSelfService } from './services/tournaments-self.service';
 import { Participation } from './entities/participation.entity';
 import { Tournament } from './entities/tournament.entity';
 import { TournamentRepository } from './repositories/tournament.repository';
@@ -54,14 +59,23 @@ import { PlayerTennisCategory } from '../tennis-categories/entities/player-tenni
       PlayerTennisCategory,
     ]),
   ],
-  controllers: [TournamentsController, ParticipationsController, StagesController],
+  controllers: [
+    TournamentsController,
+    ParticipationsController,
+    StagesController,
+    MatchesController,
+  ],
   providers: [
     TournamentsService,
+    TournamentsSelfService,
     ParticipationsService,
     StagesService,
     StageEngineService,
     SeedingService,
     TemplateGeneratorService,
+    StandingsService,
+    ProgressionService,
+    MatchesService,
     TournamentRepository,
   ],
 })
