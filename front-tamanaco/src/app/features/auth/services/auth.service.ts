@@ -8,6 +8,7 @@ import type { AuthUser, LoginRequest, LoginResponse } from '../../../shared/mode
 
 export const AUTH_TOKEN_KEY = 'tamanaco_access_token';
 export const BACKOFFICE_ACCESS_PERMISSION = 'backoffice:access';
+export const SELF_PROFILE_PERMISSIONS = ['players:read_self', 'payments:read_self'] as const;
 
 @Injectable({
   providedIn: 'root',
@@ -27,6 +28,11 @@ export class AuthService {
   readonly canAccessBackoffice = computed(() =>
     this.permissions().includes(BACKOFFICE_ACCESS_PERMISSION),
   );
+  readonly canAccessSelfProfile = computed(() => {
+    const user = this._currentUser();
+    if (!user || user.playerKey == null) return false;
+    return SELF_PROFILE_PERMISSIONS.some((slug) => user.permissions.includes(slug));
+  });
   readonly displayName = computed(
     () => this._currentUser()?.displayName || this._currentUser()?.email || 'Usuario',
   );
@@ -92,7 +98,11 @@ export class AuthService {
           const hasBackofficeAccess = response.user.permissions.includes(
             BACKOFFICE_ACCESS_PERMISSION,
           );
-          if (hasBackofficeAccess) {
+          const hasSelfProfileAccess =
+            response.user.playerKey != null &&
+            SELF_PROFILE_PERMISSIONS.some((slug) => response.user.permissions.includes(slug));
+
+          if (hasBackofficeAccess || hasSelfProfileAccess) {
             this.setToken(response.accessToken);
             this._currentUser.set(response.user);
           } else {

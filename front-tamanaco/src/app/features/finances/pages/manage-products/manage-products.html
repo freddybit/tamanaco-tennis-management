@@ -1,0 +1,83 @@
+<article class="products-page">
+  <header class="page-header">
+    <div>
+      <a routerLink="/backoffice/finances" class="back-link">← Volver a finanzas</a>
+      <h1>Catálogo de Productos y Servicios</h1>
+      <p class="subtitle">Los precios base pueden ajustarse manualmente al emitir cada cargo.</p>
+    </div>
+    @if (authService.hasPermission('payments:create')) {
+      <a routerLink="/backoffice/finances/products/new" class="btn-primary">+ Nuevo producto</a>
+    }
+  </header>
+
+  @if (actionMessage()) {
+    <section class="success-banner" role="status">{{ actionMessage() }}</section>
+  }
+  @if (errorMessage()) {
+    <section class="error-banner" role="alert">
+      <span>{{ errorMessage() }}</span>
+      <button type="button" (click)="loadProducts()">Reintentar</button>
+    </section>
+  }
+
+  <section class="toolbar">
+    <input
+      type="text"
+      placeholder="Buscar producto u observación..."
+      [value]="search()"
+      (input)="onSearch($event)"
+      class="search-input"
+    />
+  </section>
+
+  @if (isLoading()) {
+    <section class="state-card">Cargando productos...</section>
+  } @else {
+    <section class="table-card">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Descripción</th>
+            <th>Precio Base (USD)</th>
+            <th>Observación</th>
+            <th>Fecha Ref.</th>
+            @if (authService.hasPermission('payments:update') || authService.hasPermission('payments:delete')) {
+              <th>Acciones</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (product of filteredProducts(); track product.productKey) {
+            <tr>
+              <td><strong>{{ product.productDescription }}</strong></td>
+              <td class="money">{{ product.productPrice | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
+              <td>{{ product.productObservation || '—' }}</td>
+              <td>{{ product.productDate | date: 'dd/MM/yyyy' }}</td>
+              @if (authService.hasPermission('payments:update') || authService.hasPermission('payments:delete')) {
+                <td class="actions">
+                  @if (authService.hasPermission('payments:update')) {
+                    <a
+                      [routerLink]="['/backoffice/finances/products', product.productKey, 'edit']"
+                      class="btn-link"
+                    >
+                      Editar
+                    </a>
+                  }
+                  @if (authService.hasPermission('payments:delete')) {
+                    <button type="button" class="btn-danger" (click)="onDelete(product)">
+                      Eliminar
+                    </button>
+                  }
+                </td>
+              }
+            </tr>
+          } @empty {
+            <tr>
+              <td [attr.colspan]="(authService.hasPermission('payments:update') || authService.hasPermission('payments:delete')) ? 5 : 4" class="empty">No hay productos registrados en el catálogo.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+  }
+</article>

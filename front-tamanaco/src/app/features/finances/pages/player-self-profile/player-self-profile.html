@@ -1,0 +1,147 @@
+<main class="self-profile-page">
+  <header class="profile-header">
+    <div>
+      <p class="eyebrow">Club Tamanaco — Mi Perfil de Jugador</p>
+      <h1>{{ accountData()?.player?.fullName || authService.displayName() }}</h1>
+      @if (accountData()?.player?.docNumber) {
+        <p class="doc">{{ accountData()?.player?.docType }}-{{ accountData()?.player?.docNumber }}</p>
+      }
+    </div>
+
+    <div class="header-actions">
+      @if (accountData(); as data) {
+        <span
+          class="status-pill"
+          [class.pill-delinquent]="data.delinquencyStatus === 'Moroso'"
+          [class.pill-ok]="data.delinquencyStatus === 'Al día'"
+        >
+          {{ data.delinquencyStatus }}
+        </span>
+      }
+      <button type="button" class="btn-logout" (click)="onLogout()">Cerrar sesión</button>
+    </div>
+  </header>
+
+  @if (errorMessage()) {
+    <section class="error-banner" role="alert">
+      <p>{{ errorMessage() }}</p>
+      <button type="button" (click)="loadMyAccount()">Reintentar</button>
+    </section>
+  }
+
+  @if (isLoading()) {
+    <section class="state-card">Cargando tus cargos y estado de cuenta...</section>
+  } @else if (accountData(); as data) {
+    <section class="summary-grid" aria-label="Resumen de mi cuenta">
+      <div class="kpi-card">
+        <span class="label">Nro. de Cuenta</span>
+        <strong>#{{ data.account.accountNumber }}</strong>
+      </div>
+      <div class="kpi-card">
+        <span class="label">Saldo Actual (USD)</span>
+        <strong [class.negative]="data.account.balance < 0" [class.positive]="data.account.balance > 0">
+          {{ data.account.balance | currency: 'USD' : 'symbol' : '1.2-2' }}
+        </strong>
+      </div>
+      <div class="kpi-card">
+        <span class="label">Total Pendiente</span>
+        <strong>{{ data.totalPending | currency: 'USD' : 'symbol' : '1.2-2' }}</strong>
+      </div>
+      <div class="kpi-card">
+        <span class="label">Límite de Crédito</span>
+        <strong>{{ data.account.creditLimit | currency: 'USD' : 'symbol' : '1.2-2' }}</strong>
+      </div>
+    </section>
+
+    <div class="tabs" role="tablist">
+      <button
+        type="button"
+        role="tab"
+        [class.active]="activeTab() === 'pending'"
+        (click)="activeTab.set('pending')"
+      >
+        Cargos Pendientes ({{ data.pendingCharges.length }})
+      </button>
+      <button
+        type="button"
+        role="tab"
+        [class.active]="activeTab() === 'completed'"
+        (click)="activeTab.set('completed')"
+      >
+        Cargos Completados ({{ data.completedCharges.length }})
+      </button>
+    </div>
+
+    @if (activeTab() === 'pending') {
+      <section class="table-card" aria-label="Cargos pendientes">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Concepto</th>
+              <th>Monto (USD)</th>
+              <th>Abonado</th>
+              <th>Restante</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (ch of data.pendingCharges; track ch.chargeKey) {
+              <tr>
+                <td>{{ ch.chargeDate | date: 'dd/MM/yyyy' }}</td>
+                <td>{{ ch.description }}</td>
+                <td class="money">{{ ch.chargeAmount | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
+                <td class="money">{{ ch.paidAmount | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
+                <td class="money negative">{{ ch.balanceRemaining | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
+                <td><span class="charge-badge charge-{{ ch.chargeStatus }}">{{ ch.chargeStatus }}</span></td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="6" class="empty">¡Excelente! No tienes cargos pendientes por pagar.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </section>
+    } @else {
+      <section class="table-card" aria-label="Cargos completados">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Concepto</th>
+              <th>Monto Total (USD)</th>
+              <th>Pagos aplicados</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (ch of data.completedCharges; track ch.chargeKey) {
+              <tr>
+                <td>{{ ch.chargeDate | date: 'dd/MM/yyyy' }}</td>
+                <td>{{ ch.description }}</td>
+                <td class="money">{{ ch.chargeAmount | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
+                <td>
+                  @for (alloc of ch.allocations; track alloc.paymentAllocationKey) {
+                    <div class="alloc-line">
+                      {{ alloc.amountApplied | currency: 'USD' : 'symbol' : '1.2-2' }}
+                      @if (alloc.paymentMethodName) { · {{ alloc.paymentMethodName }} }
+                      @if (alloc.badge) { ({{ alloc.badge }} @if (alloc.bolivarExchange) { · tasa {{ alloc.bolivarExchange }}}) }
+                    </div>
+                  } @empty {
+                    <span class="muted">Pagado</span>
+                  }
+                </td>
+                <td><span class="charge-badge charge-PAID">PAID</span></td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5" class="empty">Aún no registras cargos completados.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </section>
+    }
+  }
+</main>

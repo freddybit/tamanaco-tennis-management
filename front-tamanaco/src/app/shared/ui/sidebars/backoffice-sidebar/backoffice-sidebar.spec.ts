@@ -4,14 +4,14 @@ import { provideRouter } from '@angular/router';
 import { AuthService } from '../../../../features/auth/services/auth.service';
 import { BackofficeSidebar } from './backoffice-sidebar';
 
-describe('BackofficeSidebar (SPEC-015)', () => {
+describe('BackofficeSidebar (SPEC-015 & SPEC-018)', () => {
   let component: BackofficeSidebar;
   let fixture: ComponentFixture<BackofficeSidebar>;
   let permissions: string[];
   let logoutSpy: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
-    permissions = ['backoffice:access', 'players:read', 'players:create'];
+    permissions = ['backoffice:access', 'players:read', 'players:create', 'payments:read'];
     logoutSpy = vi.fn();
 
     const mockAuthService = {
@@ -42,10 +42,11 @@ describe('BackofficeSidebar (SPEC-015)', () => {
     expect(el.textContent).not.toContain('Freddy');
   });
 
-  it('filters navigation items by user permissions', () => {
+  it('filters navigation items by user permissions including Finanzas', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('Jugadores');
     expect(el.textContent).toContain('Registrar jugador');
+    expect(el.textContent).toContain('Finanzas');
     expect(el.textContent).not.toContain('Torneos');
   });
 

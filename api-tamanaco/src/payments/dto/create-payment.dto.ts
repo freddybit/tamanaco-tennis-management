@@ -1,10 +1,64 @@
-export interface CreatePaymentDto {
-    paymentAmount: number;
-    paymentDate: Date;
-    bolivarExchange: number;
-    transmitter: string;
-    receptor: string;
-    badge: string;
-    paymentMethod_payMetKey: number;
-    account_accountKey: number;
+import { Transform, Type } from 'class-transformer';
+import {
+  IsArray,
+  IsDate,
+  IsIn,
+  IsInt,
+  IsNotEmpty,
+  IsNumber,
+  IsOptional,
+  IsPositive,
+  IsString,
+  MaxLength,
+  Min,
+  ValidateNested,
+} from 'class-validator';
+import { PaymentAllocationInputDto } from './payment-allocation-input.dto';
+
+export class CreatePaymentDto {
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  account_accountKey!: number;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  paymentMethod_payMetKey!: number;
+
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @IsPositive()
+  paymentAmount!: number;
+
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @IsPositive()
+  bolivarExchange!: number;
+
+  @IsIn(['USD', 'VES', 'EUR'])
+  badge!: 'USD' | 'VES' | 'EUR';
+
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  transmitter!: string;
+
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  receptor!: string;
+
+  @IsOptional()
+  @Type(() => Date)
+  @IsDate()
+  paymentDate?: Date;
+
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => PaymentAllocationInputDto)
+  allocations?: PaymentAllocationInputDto[];
 }

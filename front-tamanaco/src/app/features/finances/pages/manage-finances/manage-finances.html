@@ -1,1 +1,81 @@
-<p>manage-finances works!</p>
+<article class="finances-page">
+  <header class="page-header">
+    <div>
+      <h1>Finanzas y Cuentas Corrientes</h1>
+      <p class="subtitle">Control de saldos, morosidad, productos y pagos del Club Tamanaco (USD).</p>
+    </div>
+    <nav class="quick-links" aria-label="Accesos rápidos de finanzas">
+      <a routerLink="/backoffice/finances/products" class="btn-secondary">Catálogo de Productos</a>
+      <a routerLink="/backoffice/finances/payments" class="btn-primary">Historial de Pagos</a>
+    </nav>
+  </header>
+
+  @if (errorMessage()) {
+    <section class="error-banner" role="alert">
+      <p>{{ errorMessage() }}</p>
+      <button type="button" (click)="loadData()">Reintentar</button>
+    </section>
+  }
+
+  @if (isLoading()) {
+    <section class="loading-card">
+      <p>Cargando información financiera...</p>
+    </section>
+  } @else {
+    @if (summary(); as s) {
+      <section class="kpi-grid" aria-label="Indicadores financieros">
+        <div class="kpi-card kpi-danger">
+          <span class="kpi-label">Total por cobrar</span>
+          <strong class="kpi-value">{{ s.totalReceivable | currency: 'USD' : 'symbol' : '1.2-2' }}</strong>
+        </div>
+        <div class="kpi-card kpi-success">
+          <span class="kpi-label">Total recaudado</span>
+          <strong class="kpi-value">{{ s.totalCollected | currency: 'USD' : 'symbol' : '1.2-2' }}</strong>
+        </div>
+        <div class="kpi-card kpi-info">
+          <span class="kpi-label">Saldo a favor</span>
+          <strong class="kpi-value">{{ s.totalCreditBalance | currency: 'USD' : 'symbol' : '1.2-2' }}</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Jugadores morosos</span>
+          <strong class="kpi-value">{{ s.delinquentPlayersCount }}</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Jugadores al día</span>
+          <strong class="kpi-value">{{ s.upToDatePlayersCount }}</strong>
+        </div>
+      </section>
+    }
+
+    <section class="filter-bar" role="group" aria-label="Filtrar por estado de morosidad">
+      <button
+        type="button"
+        class="filter-chip"
+        [class.active]="statusFilter() === 'ALL'"
+        (click)="setStatusFilter('ALL')"
+      >
+        Todos ({{ accounts().length }})
+      </button>
+      <button
+        type="button"
+        class="filter-chip"
+        [class.active]="statusFilter() === 'Moroso'"
+        (click)="setStatusFilter('Moroso')"
+      >
+        Morosos ({{ summary()?.delinquentPlayersCount ?? 0 }})
+      </button>
+      <button
+        type="button"
+        class="filter-chip"
+        [class.active]="statusFilter() === 'Al día'"
+        (click)="setStatusFilter('Al día')"
+      >
+        Al día ({{ summary()?.upToDatePlayersCount ?? 0 }})
+      </button>
+    </section>
+
+    <section>
+      <app-finances-player-table [accounts]="filteredAccounts()" />
+    </section>
+  }
+</article>

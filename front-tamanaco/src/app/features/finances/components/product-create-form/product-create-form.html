@@ -1,1 +1,55 @@
-<p>product-create-form works!</p>
+<form [formGroup]="form" (ngSubmit)="onSubmit()" class="product-form">
+  <div class="field-group">
+    <label for="productDescription">Descripción del producto / servicio *</label>
+    <input
+      id="productDescription"
+      type="text"
+      formControlName="productDescription"
+      placeholder="Ej. Alquiler de cancha, Tubo de pelotas Babolat..."
+    />
+    @if (form.controls.productDescription.touched && form.controls.productDescription.invalid) {
+      <span class="field-error">La descripción es obligatoria.</span>
+    }
+  </div>
+
+  <div class="row-2">
+    <div class="field-group">
+      <label for="productPrice">Precio base de referencia (USD) *</label>
+      <input
+        id="productPrice"
+        type="number"
+        step="0.01"
+        min="0"
+        formControlName="productPrice"
+      />
+      @if (form.controls.productPrice.touched && form.controls.productPrice.invalid) {
+        <span class="field-error">Ingresa un precio válido mayor o igual a 0.</span>
+      }
+    </div>
+
+    <div class="field-group">
+      <label for="productDate">Fecha de referencia *</label>
+      <input id="productDate" type="date" formControlName="productDate" />
+    </div>
+  </div>
+
+  <div class="field-group">
+    <label for="productObservation">Observación (opcional)</label>
+    <textarea
+      id="productObservation"
+      rows="3"
+      formControlName="productObservation"
+      placeholder="Notas internas (ej. varía según club o marca)."
+    ></textarea>
+  </div>
+
+  <p class="helper-note">
+    Este precio base sirve como referencia al generar un cargo y puede ajustarse manualmente en cada cobro.
+  </p>
+
+  <div class="form-actions">
+    <button type="submit" class="btn-submit" [disabled]="isSubmitting()">
+      {{ isSubmitting() ? 'Guardando...' : (initialProduct() ? 'Actualizar producto' : 'Crear producto') }}
+    </button>
+  </div>
+</form>

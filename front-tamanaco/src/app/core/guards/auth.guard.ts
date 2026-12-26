@@ -28,6 +28,9 @@ function checkBackofficeAccess(
       if (authenticated && authService.canAccessBackoffice()) {
         return true;
       }
+      if (authenticated && authService.canAccessSelfProfile()) {
+        return router.createUrlTree(['/my-profile']);
+      }
       authService.clearSession();
       return router.createUrlTree(['/auth/login'], {
         queryParams: { returnUrl: state.url },

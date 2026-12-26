@@ -1,98 +1,77 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
-import { Player, PlayerTable } from '../../../../shared/models/player.model';
-import { SortingState, ColumnDef, createAngularTable, getCoreRowModel, getSortedRowModel, getFilteredRowModel, getPaginationRowModel } from '@tanstack/angular-table';
-import { Router } from 'express';
+import { CurrencyPipe } from '@angular/common';
+import { Router } from '@angular/router';
+import {
+  ColumnDef,
+  createAngularTable,
+  FlexRenderDirective,
+  getCoreRowModel,
+  getFilteredRowModel,
+  getPaginationRowModel,
+  getSortedRowModel,
+  SortingState,
+} from '@tanstack/angular-table';
+import type { FinanceAccountListItem } from '../../../../shared/models/finance.model';
+
+interface FinanceAccountTableRow {
+  accountKey: number;
+  accountNumber: number;
+  playerName: string;
+  docNumber: string;
+  balance: number;
+  creditLimit: number;
+  openChargesCount: number;
+  delinquencyStatus: 'Al día' | 'Moroso';
+  statusAccount: string;
+}
 
 @Component({
   selector: 'app-finances-player-table',
-  imports: [],
+  imports: [FlexRenderDirective, CurrencyPipe],
   templateUrl: './finances-player-table.html',
   styleUrl: './finances-player-table.css',
 })
 export class FinancesPlayerTable {
-  readonly router = inject(Router);
+  private readonly router = inject(Router);
 
-  readonly players = input.required<Player[]>();
+  readonly accounts = input.required<FinanceAccountListItem[]>();
 
-  readonly dataPlayers = computed<PlayerTable[]>(() => {
-    return this.players().map((player: any) => {
-      const rawDoc = player.identityDocument?.docNumber;
-      const docNumber: number[] =
-        rawDoc !== undefined && rawDoc !== null && rawDoc !== '' ? [Number(rawDoc)] : [];
-      const categories: string[] = Array.isArray(player.playerTennisCategories)
-        ? player.playerTennisCategories
-            .map((item: any) => item.tennisCategory?.categoryName)
-            .filter(Boolean)
-        : [];
-      const clubName: string[] = Array.isArray(player.playerClubs)
-        ? player.playerClubs.map((item: any) => item.club?.clubName).filter(Boolean)
-        : [];
-
-      return {
-        profileKey: player.profileKey,
-        firstName: player.firstName,
-        secondName: player.secondName,
-        firstLastname: player.firstLastname,
-        secondLastname: player.secondLastname,
-        sex: player.sex,
-        docNumber,
-        categories,
-        clubName,
-        
-      };
-    });
-  });
+  readonly rows = computed<FinanceAccountTableRow[]>(() =>
+    this.accounts().map((item) => ({
+      accountKey: item.accountKey,
+      accountNumber: item.accountNumber,
+      playerName: item.player.fullName,
+      docNumber: item.player.docNumber
+        ? `${item.player.docType ? item.player.docType + '-' : ''}${item.player.docNumber}`
+        : 'N/A',
+      balance: item.balance,
+      creditLimit: item.creditLimit,
+      openChargesCount: item.openChargesCount,
+      delinquencyStatus: item.delinquencyStatus,
+      statusAccount: item.statusAccount,
+    })),
+  );
 
   readonly sorting = signal<SortingState>([]);
   readonly globalFilter = signal<string>('');
   readonly pagination = signal({
     pageIndex: 0,
-    pageSize: 7,
+    pageSize: 10,
   });
 
-  readonly columns: ColumnDef<PlayerTable>[] = [
-    {
-      accessorKey: 'firstName',
-      header: 'Nombre',
-      cell: (info) => {
-        const row = info.row.original;
-        return `${row.firstName} ${row.secondName || ''} ${row.firstLastname} ${row.secondLastname || ''}`.trim();
-      },
-    },
-    {
-      accessorKey: 'docNumber',
-      header: 'Cédula',
-      cell: (info) => {
-        const row = info.row.original;
-        return row.docNumber && row.docNumber.length > 0 ? row.docNumber[0] : 'N/A';
-      },
-    },
-    {
-      accessorKey: 'categories',
-      header: 'Categorías',
-      cell: (info) => {
-        const row = info.row.original;
-        return row.categories && row.categories.length > 0 ? row.categories.join(', ') : 'N/A';
-      },
-    },
-    {
-      accessorKey: 'clubName',
-      header: 'Club',
-      cell: (info) => {
-        const row = info.row.original;
-        return row.clubName && row.clubName.length > 0 ? row.clubName.join(', ') : 'N/A';
-      },
-    },
-    {
-      id: 'actions',
-      header: 'Acciones',
-      enableSorting: false,
-      cell: (info) => info.row.original.profileKey,
-    },
+  readonly columns: ColumnDef<FinanceAccountTableRow>[] = [
+    { accessorKey: 'playerName', header: 'Jugador' },
+    { accessorKey: 'docNumber', header: 'Cédula' },
+    { accessorKey: 'accountNumber', header: 'Nro. Cuenta' },
+    { accessorKey: 'balance', header: 'Saldo (USD)' },
+    { accessorKey: 'creditLimit', header: 'Límite Crédito' },
+    { accessorKey: 'openChargesCount', header: 'Cargos Abiertos' },
+    { accessorKey: 'delinquencyStatus', header: 'Estado' },
+    { id: 'actions', header: 'Acciones', enableSorting: false },
   ];
 
   readonly table = createAngularTable(() => ({
-    data: this.dataPlayers(),
+    data: this.rows(),
     columns: this.columns,
     state: {
       sorting: this.sorting(),
@@ -119,19 +98,17 @@ export class FinancesPlayerTable {
   }));
 
   onSearch(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    this.table.setGlobalFilter(input.value);
+    const inputEl = event.target as HTMLInputElement;
+    this.table.setGlobalFilter(inputEl.value);
   }
 
   sortIndicator(sortDirection: false | 'asc' | 'desc'): string | null {
-    if (sortDirection === 'asc') return ' 🔼';
-    if (sortDirection === 'desc') return ' 🔽';
+    if (sortDirection === 'asc') return ' ▲';
+    if (sortDirection === 'desc') return ' ▼';
     return null;
   }
 
-  detailsPlayer(player: Player): void {
-    this.router.navigate(['/backoffice/players', player.profileKey], {
-      state: { player },
-    });
+  viewAccount(accountKey: number): void {
+    void this.router.navigate(['/backoffice/finances/accounts', accountKey]);
   }
 }
