@@ -1,7 +1,7 @@
 # ADR-0005: Conversión Multi-divisa Autoritativa en Servidor y Migración Aditiva Idempotente
 
 - **Fecha**: 2026-12-26
-- **Estado**: `Propuesto`
+- **Estado**: `Aceptado`
 - **Contexto / Spec**: `docs/specs/SPEC-026-multicurrency-payment-entry-and-usd-conversion/`
 
 ## Contexto

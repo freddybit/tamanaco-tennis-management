@@ -1,7 +1,7 @@
 # [DESIGN-026] Diseño Técnico — Registro Multi-divisa de Pagos con Conversión Automática a USD
 
 - **Spec asociado**: `docs/specs/SPEC-026-multicurrency-payment-entry-and-usd-conversion/spec.md`
-- **Estado**: `Pendiente Gate 2`
+- **Estado**: `Aprobado`
 - **Fecha**: 2026-12-26
 - **Autor / Equipo**: Equipo 2 — Diseño y Arquitectura
 - **ADRs relacionados**: `docs/adr/0005-multicurrency-payment-conversion-and-additive-migration.md` (evoluciona `ADR-0002` y `ADR-0004`)
@@ -308,4 +308,4 @@ Nuevas funciones puras con aritmética entera exacta (`BigInt`):
 - [x] Alineado con `docs/PROJECT_CONTEXT.md` y reglas de cada capa (`AGENTS.md`).
 - [x] Contratos BD ↔ TypeORM ↔ API ↔ Exportaciones ↔ Angular consistentes.
 - [x] Plan de migración aditiva e idempotente sin `drop.sql` definido para Neon dev.
-- [ ] **Aprobado por el usuario (Gate 2)**.
+- [x] **Aprobado por el usuario (Gate 2)** (2026-12-26).

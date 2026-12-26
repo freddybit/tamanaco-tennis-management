@@ -1,6 +1,6 @@
 # [SPEC-026] Registro Multi-divisa de Pagos (`USD` / `VES` / `EUR`) con Conversión Automática a USD
 
-- **Estado**: `Pendiente Gate 2` *(Gate 1 aprobado el 2026-12-26; PR #8 integrado en `dev`)*
+- **Estado**: `En Desarrollo y SQA` *(Gate 2 aprobado el 2026-12-26)*
 - **Fecha**: 2026-12-26
 - **Autor / Equipo**: Equipo 1 — Análisis de Requisitos
 - **Enlace Notion**: https://app.notion.com/p/44239948fd4481db82ecc9de03b95e7a?pvs=204
