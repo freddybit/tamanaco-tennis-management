@@ -209,10 +209,26 @@ describe('FinancesExportService (SPEC-023)', () => {
     expect(allocSheet.rowCount).toBe(3); // header + 2 allocations
   });
 
-  it('neutralizes formula injection in payment CSV transmitter field', async () => {
+  it('neutralizes formula injection and preserves 4-decimal rates in payment CSV', async () => {
+    paymentRepo.findAll.mockResolvedValue([
+      ...samplePayments,
+      {
+        ...samplePayments[0],
+        paymentKey: 6,
+        paymentAmount: '54.27',
+        originalAmount: '50.00',
+        bolivarExchange: '1.0854',
+        badge: 'EUR',
+        transmitter: 'Carlos',
+        paymentAllocations: [],
+      },
+    ] as any);
     const file = await service.exportPayments({ format: 'csv' });
     const csv = file.buffer.toString('utf8');
     expect(csv).toContain("'=EVIL()");
+    expect(csv).toContain('Monto Recibido,Divisa,Tasa,Monto Contable (USD)');
+    expect(csv).toContain('2625.00,VES,52.5000,50.00');
+    expect(csv).toContain('50.00,EUR,1.0854,54.27');
   });
 
   it('returns valid file with headers when 0 rows match', async () => {

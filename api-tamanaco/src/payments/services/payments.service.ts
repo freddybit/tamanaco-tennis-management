@@ -286,7 +286,7 @@ export class PaymentsService {
         throw new BadRequestException('El receptor no puede ser vacío ni nulo.');
       }
 
-      const currentBadge = payment.badge as CurrencyBadge;
+      const currentBadge = (payment.badge ?? '').toUpperCase() as CurrencyBadge;
       const nextBadge = dto.badge ?? currentBadge;
       const badgeChanged = dto.badge !== undefined && dto.badge !== currentBadge;
 

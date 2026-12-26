@@ -164,7 +164,11 @@ export class AccountDetails implements OnInit {
     return Math.max(0, Number((amount - this.manualAllocatedTotal()).toFixed(2)));
   }
 
-  private syncRateControlState(badge: CurrencyBadge, rate?: number): void {
+  private syncRateControlState(
+    badge: CurrencyBadge,
+    rate?: number,
+    clearIfUnitRate = false,
+  ): void {
     const rateControl = this.paymentForm.controls.bolivarExchange;
     if (badge === 'USD') {
       rateControl.setValue(1, { emitEvent: false });
@@ -172,12 +176,14 @@ export class AccountDetails implements OnInit {
     } else {
       rateControl.enable({ emitEvent: false });
       const nextRate = rate !== undefined ? rate : rateControl.value;
-      rateControl.setValue(nextRate === 1 ? 0 : nextRate, { emitEvent: false });
+      rateControl.setValue(clearIfUnitRate && nextRate === 1 ? 0 : nextRate, {
+        emitEvent: false,
+      });
     }
   }
 
   onBadgeChange(): void {
-    this.syncRateControlState(this.paymentForm.controls.badge.value);
+    this.syncRateControlState(this.paymentForm.controls.badge.value, undefined, true);
     this.modalError.set(null);
   }
 

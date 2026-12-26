@@ -315,6 +315,18 @@ describe('PaymentsService (SPEC-017 & SPEC-026)', () => {
 
     await expect(service.update(60, { badge: 'VES' })).rejects.toThrow(BadRequestException);
 
+    await expect(
+      service.create({
+        account_accountKey: 1,
+        paymentMethod_payMetKey: 1,
+        originalAmount: 50,
+        badge: 'USD',
+        bolivarExchange: 52.5,
+        transmitter: 'Carlos',
+        receptor: 'Club',
+      }),
+    ).rejects.toThrow(BadRequestException);
+
     const vesPayment = new Payment({
       paymentKey: 61,
       account_accountKey: 1,
@@ -326,6 +338,8 @@ describe('PaymentsService (SPEC-017 & SPEC-026)', () => {
     paymentRepository.findById.mockResolvedValue(vesPayment);
     queryRunner.manager.findOne.mockResolvedValue(vesPayment);
     queryRunner.manager.find.mockResolvedValue([]);
+
+    await expect(service.update(61, { badge: 'EUR' })).rejects.toThrow(BadRequestException);
 
     await service.update(61, { badge: 'USD' });
     expect(vesPayment.bolivarExchange).toBe(1);

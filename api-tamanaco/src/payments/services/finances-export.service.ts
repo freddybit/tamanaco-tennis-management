@@ -264,7 +264,7 @@ export class FinancesExportService {
         { header: 'Cédula', type: 'text', value: (r) => formatDocNumber(r) },
         { header: 'Monto Recibido', type: 'number', value: (r) => r.originalAmount },
         { header: 'Divisa', type: 'text', value: (r) => r.badge },
-        { header: 'Tasa', type: 'number', value: (r) => r.bolivarExchange },
+        { header: 'Tasa', type: 'number', decimals: 4, value: (r) => r.bolivarExchange },
         { header: 'Monto Contable (USD)', type: 'number', value: (r) => r.paymentAmount },
         { header: 'Método de Pago', type: 'text', value: (r) => r.paymentMethodName ?? '' },
         { header: 'Imputado (USD)', type: 'number', value: (r) => r.allocatedAmount },
