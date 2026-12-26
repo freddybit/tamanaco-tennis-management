@@ -13,9 +13,19 @@ import { Payment } from '../entities/payment.entity';
 import { PaymentMethod } from '../entities/payment-method.entity';
 import { Charge } from '../entities/charge.entity';
 import { PaymentAllocation } from '../entities/payment-allocation.entity';
-import { LedgerMutationResultDto, PaymentDetailDto } from '../interfaces/finance.interfaces';
+import {
+  CurrencyBadge,
+  LedgerMutationResultDto,
+  PaymentDetailDto,
+} from '../interfaces/finance.interfaces';
 import { mapPaymentDetail } from '../utils/finance-mapper.util';
-import { fromCents, roundMoney, toCents } from '../utils/money.util';
+import {
+  convertPaymentToUsd,
+  fromCents,
+  roundMoney,
+  roundRate,
+  toCents,
+} from '../utils/money.util';
 import { mapPgError } from '../utils/pg-error.util';
 
 @Injectable()
@@ -53,7 +63,7 @@ export class PaymentsService {
 
     if (totalAppliedCents > paymentCents) {
       throw new BadRequestException(
-        'La suma de las imputaciones manuales no puede exceder el monto total del pago.',
+        `La suma de las imputaciones manuales excede el monto convertido del pago ($${fromCents(paymentCents).toFixed(2)} USD).`,
       );
     }
 
@@ -171,13 +181,20 @@ export class PaymentsService {
         );
       }
 
+      const converted = convertPaymentToUsd(
+        dto.originalAmount,
+        dto.badge,
+        dto.bolivarExchange,
+      );
+
       const payment = queryRunner.manager.create(Payment, {
-        paymentAmount: roundMoney(dto.paymentAmount),
+        paymentAmount: converted.paymentAmount,
+        originalAmount: converted.originalAmount,
         paymentDate: dto.paymentDate ?? new Date(),
-        bolivarExchange: roundMoney(dto.bolivarExchange),
+        bolivarExchange: converted.bolivarExchange,
         transmitter: dto.transmitter.trim(),
         receptor: dto.receptor.trim(),
-        badge: dto.badge,
+        badge: converted.badge,
         paymentMethod_payMetKey: method.payMetKey,
         account_accountKey: account.accountKey,
       });
@@ -250,9 +267,56 @@ export class PaymentsService {
         payment.paymentMethod_payMetKey = method.payMetKey;
       }
 
+      if (dto.originalAmount !== undefined && dto.originalAmount === null) {
+        throw new BadRequestException('El monto recibido no puede ser nulo.');
+      }
+      if (dto.badge !== undefined && dto.badge === null) {
+        throw new BadRequestException('La divisa (badge) no puede ser nula.');
+      }
+      if (dto.bolivarExchange !== undefined && dto.bolivarExchange === null) {
+        throw new BadRequestException('La tasa de cambio no puede ser nula.');
+      }
+      if (dto.paymentDate !== undefined && dto.paymentDate === null) {
+        throw new BadRequestException('La fecha del pago no puede ser nula.');
+      }
+      if (dto.transmitter !== undefined && (dto.transmitter === null || !dto.transmitter.trim())) {
+        throw new BadRequestException('El emisor no puede ser vacío ni nulo.');
+      }
+      if (dto.receptor !== undefined && (dto.receptor === null || !dto.receptor.trim())) {
+        throw new BadRequestException('El receptor no puede ser vacío ni nulo.');
+      }
+
+      const currentBadge = payment.badge as CurrencyBadge;
+      const nextBadge = dto.badge ?? currentBadge;
+      const badgeChanged = dto.badge !== undefined && dto.badge !== currentBadge;
+
+      if (
+        badgeChanged &&
+        (nextBadge === 'VES' || nextBadge === 'EUR') &&
+        dto.bolivarExchange === undefined
+      ) {
+        throw new BadRequestException(
+          'Debes indicar la nueva tasa de cambio al cambiar la divisa del pago.',
+        );
+      }
+
+      const nextOriginal =
+        dto.originalAmount !== undefined
+          ? dto.originalAmount
+          : roundMoney(payment.originalAmount);
+      const nextRate =
+        nextBadge === 'USD'
+          ? dto.bolivarExchange !== undefined
+            ? dto.bolivarExchange
+            : 1
+          : dto.bolivarExchange !== undefined
+            ? dto.bolivarExchange
+            : roundRate(payment.bolivarExchange);
+
+      const converted = convertPaymentToUsd(nextOriginal, nextBadge, nextRate);
+
       const amountChanged =
-        dto.paymentAmount !== undefined &&
-        toCents(dto.paymentAmount) !== toCents(payment.paymentAmount);
+        toCents(converted.paymentAmount) !== toCents(payment.paymentAmount);
       const shouldReallocate = amountChanged || dto.allocations !== undefined;
 
       if (shouldReallocate) {
@@ -268,40 +332,18 @@ export class PaymentsService {
         }
       }
 
-      if (dto.paymentAmount !== undefined) {
-        if (dto.paymentAmount === null) {
-          throw new BadRequestException('El monto del pago no puede ser nulo.');
-        }
-        payment.paymentAmount = roundMoney(dto.paymentAmount);
-      }
+      payment.originalAmount = converted.originalAmount;
+      payment.paymentAmount = converted.paymentAmount;
+      payment.bolivarExchange = converted.bolivarExchange;
+      payment.badge = converted.badge;
+
       if (dto.paymentDate !== undefined) {
-        if (dto.paymentDate === null) {
-          throw new BadRequestException('La fecha del pago no puede ser nula.');
-        }
         payment.paymentDate = dto.paymentDate;
       }
-      if (dto.bolivarExchange !== undefined) {
-        if (dto.bolivarExchange === null) {
-          throw new BadRequestException('La tasa de cambio no puede ser nula.');
-        }
-        payment.bolivarExchange = roundMoney(dto.bolivarExchange);
-      }
-      if (dto.badge !== undefined) {
-        if (dto.badge === null) {
-          throw new BadRequestException('La divisa (badge) no puede ser nula.');
-        }
-        payment.badge = dto.badge;
-      }
       if (dto.transmitter !== undefined) {
-        if (dto.transmitter === null || !dto.transmitter.trim()) {
-          throw new BadRequestException('El emisor no puede ser vacío ni nulo.');
-        }
         payment.transmitter = dto.transmitter.trim();
       }
       if (dto.receptor !== undefined) {
-        if (dto.receptor === null || !dto.receptor.trim()) {
-          throw new BadRequestException('El receptor no puede ser vacío ni nulo.');
-        }
         payment.receptor = dto.receptor.trim();
       }
 

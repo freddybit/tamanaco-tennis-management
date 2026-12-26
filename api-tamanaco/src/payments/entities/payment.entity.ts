@@ -12,10 +12,13 @@ export class Payment {
     @Column({ name: 'paymentamount', type: 'numeric', precision: 10, scale: 2 })
     paymentAmount!: number;
 
+    @Column({ name: 'originalamount', type: 'numeric', precision: 12, scale: 2 })
+    originalAmount!: number;
+
     @Column({ name: 'paymentdate', type: 'timestamp' })
     paymentDate!: Date;
 
-    @Column({ name: 'bolivarexchange', type: 'numeric', precision: 10, scale: 2 })
+    @Column({ name: 'bolivarexchange', type: 'numeric', precision: 12, scale: 4 })
     bolivarExchange!: number;
 
     @Column({ name: 'transmitter', type: 'varchar', length: 100 })

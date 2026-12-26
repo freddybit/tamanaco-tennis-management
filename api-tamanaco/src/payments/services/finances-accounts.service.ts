@@ -322,6 +322,14 @@ export class FinancesAccountsService {
     }
 
     for (const p of paymentsInPeriod) {
+      const upperBadge = (p.badge ?? '').toUpperCase();
+      const description =
+        upperBadge === 'VES'
+          ? `Pago recibido: Bs. ${p.originalAmount.toFixed(2)} (VES · tasa ${p.bolivarExchange.toFixed(4)})`
+          : upperBadge === 'EUR'
+            ? `Pago recibido: €${p.originalAmount.toFixed(2)} (EUR · tasa ${p.bolivarExchange.toFixed(4)})`
+            : `Pago recibido: $${p.originalAmount.toFixed(2)} (USD)`;
+
       rawMovements.push({
         timestamp: new Date(p.paymentDate).getTime(),
         priority: 2,
@@ -329,7 +337,7 @@ export class FinancesAccountsService {
         date: new Date(p.paymentDate),
         type: 'PAYMENT',
         reference: `Pago #${p.paymentKey}`,
-        description: `Pago recibido (${p.badge} · tasa ${p.bolivarExchange.toFixed(2)})`,
+        description,
         originLabel: p.paymentMethodName ?? 'Pago',
         amountCents: toCents(p.paymentAmount),
         status: p.unallocatedAmount > 0 ? 'Con saldo a favor' : 'Aplicado',

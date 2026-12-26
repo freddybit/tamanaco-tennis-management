@@ -74,8 +74,31 @@ describe('StatementExportService (SPEC-024)', () => {
     service = new StatementExportService();
   });
 
-  it('generates a valid PDF buffer starting with %PDF-', async () => {
-    const file = await service.exportStatement(baseStatement(), 'pdf');
+  it('generates a valid PDF buffer starting with %PDF- including EUR/VES/USD payments', async () => {
+    const file = await service.exportStatement(
+      baseStatement({
+        payments: [
+          {
+            paymentKey: 10,
+            paymentAmount: 54.27,
+            originalAmount: 50,
+            paymentDate: new Date('2026-12-03T12:00:00Z'),
+            bolivarExchange: 1.0854,
+            vesEquivalent: null,
+            transmitter: 'Carlos',
+            receptor: 'Club',
+            badge: 'EUR',
+            paymentMethod_payMetKey: 3,
+            paymentMethodName: 'Efectivo',
+            account_accountKey: 1,
+            allocatedAmount: 54.27,
+            unallocatedAmount: 0,
+            allocations: [],
+          },
+        ],
+      }),
+      'pdf',
+    );
     expect(file.contentType).toBe('application/pdf');
     expect(file.filename).toMatch(/^estado-cuenta-100010-\d{4}-\d{2}-\d{2}\.pdf$/);
     expect(file.buffer.subarray(0, 5).toString('ascii')).toBe('%PDF-');

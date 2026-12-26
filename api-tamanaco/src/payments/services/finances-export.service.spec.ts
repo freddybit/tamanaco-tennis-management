@@ -103,8 +103,9 @@ describe('FinancesExportService (SPEC-023)', () => {
     {
       paymentKey: 5,
       paymentAmount: '50.00',
+      originalAmount: '2625.00',
       paymentDate: new Date('2026-12-05T12:00:00Z'),
-      bolivarExchange: '52.50',
+      bolivarExchange: '52.5000',
       transmitter: '=EVIL()',
       receptor: 'Club Tamanaco',
       badge: 'VES',
@@ -185,7 +186,7 @@ describe('FinancesExportService (SPEC-023)', () => {
     expect(totalRow.getCell(10).value).toBe(20);
   });
 
-  it('exports payments as XLSX with VES equivalent and Detalle de Imputaciones sheet', async () => {
+  it('exports payments as XLSX with originalAmount, 4-dec rate, USD amount, and Detalle de Imputaciones sheet', async () => {
     const file = await service.exportPayments({ format: 'xlsx', badge: 'VES' });
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(file.buffer as any);
@@ -195,10 +196,14 @@ describe('FinancesExportService (SPEC-023)', () => {
     ]);
 
     const paySheet = wb.getWorksheet('Pagos')!;
-    expect(paySheet.getRow(2).getCell(6).value).toBe(50);
+    expect(paySheet.getRow(1).getCell(6).value).toBe('Monto Recibido');
+    expect(paySheet.getRow(1).getCell(7).value).toBe('Divisa');
+    expect(paySheet.getRow(1).getCell(8).value).toBe('Tasa');
+    expect(paySheet.getRow(1).getCell(9).value).toBe('Monto Contable (USD)');
+    expect(paySheet.getRow(2).getCell(6).value).toBe(2625);
     expect(paySheet.getRow(2).getCell(7).value).toBe('VES');
     expect(paySheet.getRow(2).getCell(8).value).toBe(52.5);
-    expect(paySheet.getRow(2).getCell(9).value).toBe(2625);
+    expect(paySheet.getRow(2).getCell(9).value).toBe(50);
 
     const allocSheet = wb.getWorksheet('Detalle de Imputaciones')!;
     expect(allocSheet.rowCount).toBe(3); // header + 2 allocations
