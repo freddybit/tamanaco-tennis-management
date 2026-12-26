@@ -129,6 +129,11 @@
             <dt>Saldo</dt>
             <dd>{{ acc.balance }} {{ acc.currency }}</dd>
           </dl>
+          @if (authService.hasPermission('payments:read')) {
+            <a [routerLink]="['/backoffice/finances/accounts', acc.accountKey]" class="btn-edit">
+              Ver estado de cuenta
+            </a>
+          }
         } @else {
           <p class="muted">Sin cuenta financiera asociada</p>
         }

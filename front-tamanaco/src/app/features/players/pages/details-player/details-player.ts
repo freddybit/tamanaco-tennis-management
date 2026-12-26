@@ -2,6 +2,7 @@ import { Component, computed, inject, input, OnInit, signal } from '@angular/cor
 import { RouterLink } from '@angular/router';
 import { Player } from '../../../../shared/models/player.model';
 import { PlayersService } from '../../services/players.service';
+import { AuthService } from '../../../auth/services/auth.service';
 
 @Component({
   selector: 'app-details-player',
@@ -12,6 +13,7 @@ import { PlayersService } from '../../services/players.service';
 })
 export class DetailsPlayer implements OnInit {
   private readonly playerService = inject(PlayersService);
+  readonly authService = inject(AuthService);
 
   readonly id = input.required<string>();
   readonly player = signal<Player | null>(null);

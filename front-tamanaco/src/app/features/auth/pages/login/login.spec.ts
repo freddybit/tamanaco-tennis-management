@@ -5,7 +5,7 @@ import { provideRouter, Router } from '@angular/router';
 import { environment } from '../../../../../environments/environment';
 import { Login } from './login';
 
-describe('Login (SPEC-015)', () => {
+describe('Login (SPEC-015 & SPEC-018)', () => {
   let component: Login;
   let fixture: ComponentFixture<Login>;
   let httpMock: HttpTestingController;
@@ -70,7 +70,7 @@ describe('Login (SPEC-015)', () => {
     expect(component.errorMessage()).toBeNull();
   });
 
-  it('should block PLAYER without backoffice:access and show clear message', () => {
+  it('should redirect PLAYER with self-profile permissions to /my-profile', () => {
     const navSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
     component.loginForm.setValue({
       identifier: '28123456',
@@ -89,8 +89,35 @@ describe('Login (SPEC-015)', () => {
         playerKey: 10,
         displayName: 'Juan Perez',
         roles: ['PLAYER'],
-        permissions: ['players:read_self'],
+        permissions: ['players:read_self', 'payments:read_self'],
         player: { profileKey: 10, firstName: 'Juan', firstLastname: 'Perez' },
+      },
+    });
+
+    expect(navSpy).toHaveBeenCalledWith('/my-profile');
+    expect(component.errorMessage()).toBeNull();
+  });
+
+  it('should block accounts without backoffice or self-profile permissions', () => {
+    const navSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    component.loginForm.setValue({
+      identifier: 'sinrol@tamanaco.com',
+      password: 'Password123!',
+    });
+
+    component.onLogin();
+
+    httpMock.expectOne(`${environment.apiUrl}/auth/login`).flush({
+      accessToken: 'jwt-none',
+      expiresIn: '8h',
+      user: {
+        profileKey: 4,
+        email: 'sinrol@tamanaco.com',
+        playerKey: null,
+        displayName: 'Sin Rol',
+        roles: [],
+        permissions: [],
+        player: null,
       },
     });
 

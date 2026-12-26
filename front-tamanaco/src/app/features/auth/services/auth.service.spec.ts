@@ -6,7 +6,7 @@ import { AUTH_TOKEN_KEY, AuthService } from './auth.service';
 import { environment } from '../../../../environments/environment';
 import type { AuthUser, LoginResponse } from '../../../shared/models/auth.model';
 
-describe('AuthService (SPEC-015)', () => {
+describe('AuthService (SPEC-015 & SPEC-018)', () => {
   let service: AuthService;
   let httpMock: HttpTestingController;
   let router: Router;
@@ -27,8 +27,18 @@ describe('AuthService (SPEC-015)', () => {
     playerKey: 10,
     displayName: 'Juan Perez',
     roles: ['PLAYER'],
-    permissions: ['players:read_self'],
+    permissions: ['players:read_self', 'payments:read_self'],
     player: { profileKey: 10, firstName: 'Juan', firstLastname: 'Perez' },
+  };
+
+  const restrictedUser: AuthUser = {
+    profileKey: 3,
+    email: 'sinrol@tamanaco.com',
+    playerKey: null,
+    displayName: 'Sin Permisos',
+    roles: [],
+    permissions: [],
+    player: null,
   };
 
   beforeEach(() => {
@@ -66,7 +76,7 @@ describe('AuthService (SPEC-015)', () => {
     expect(service.hasPermission('players:read')).toBe(true);
   });
 
-  it('does NOT persist session when PLAYER without backoffice:access logs in', () => {
+  it('persists session for PLAYER with self-profile permissions while blocking backoffice access', () => {
     const response: LoginResponse = {
       accessToken: 'jwt-player-token',
       expiresIn: '8h',
@@ -76,9 +86,26 @@ describe('AuthService (SPEC-015)', () => {
     service.login({ identifier: '28123456', password: 'Password123!' }).subscribe();
     httpMock.expectOne(`${environment.apiUrl}/auth/login`).flush(response);
 
+    expect(window.localStorage.getItem(AUTH_TOKEN_KEY)).toBe('jwt-player-token');
+    expect(service.isAuthenticated()).toBe(true);
+    expect(service.canAccessBackoffice()).toBe(false);
+    expect(service.canAccessSelfProfile()).toBe(true);
+  });
+
+  it('does NOT persist session when user has neither backoffice nor self-profile permissions', () => {
+    const response: LoginResponse = {
+      accessToken: 'jwt-empty-token',
+      expiresIn: '8h',
+      user: restrictedUser,
+    };
+
+    service.login({ identifier: 'sinrol@tamanaco.com', password: 'Password123!' }).subscribe();
+    httpMock.expectOne(`${environment.apiUrl}/auth/login`).flush(response);
+
     expect(window.localStorage.getItem(AUTH_TOKEN_KEY)).toBeNull();
     expect(service.isAuthenticated()).toBe(false);
     expect(service.canAccessBackoffice()).toBe(false);
+    expect(service.canAccessSelfProfile()).toBe(false);
   });
 
   it('rehydrates session via GET /auth/me on ensureSession()', () => {

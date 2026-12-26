@@ -1,0 +1,37 @@
+.form-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 1.5rem 2rem;
+}
+
+.page-topbar h1 {
+  margin: 0.5rem 0 0;
+  font-size: 1.85rem;
+  color: #0f172a;
+}
+
+.btn-back {
+  color: #047857;
+  font-weight: 600;
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+
+.error-banner {
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #fca5a5;
+  border-radius: 8px;
+  padding: 0.85rem 1rem;
+  max-width: 680px;
+}
+
+.loading-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 2rem;
+  max-width: 680px;
+  color: #64748b;
+}

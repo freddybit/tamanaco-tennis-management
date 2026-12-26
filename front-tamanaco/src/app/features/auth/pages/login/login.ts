@@ -3,7 +3,11 @@ import { Component, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { finalize } from 'rxjs';
-import { AuthService, BACKOFFICE_ACCESS_PERMISSION } from '../../services/auth.service';
+import {
+  AuthService,
+  BACKOFFICE_ACCESS_PERMISSION,
+  SELF_PROFILE_PERMISSIONS,
+} from '../../services/auth.service';
 
 @Component({
   selector: 'app-login',
@@ -69,13 +73,22 @@ export class Login {
           const canAccessBackoffice = response.user.permissions.includes(
             BACKOFFICE_ACCESS_PERMISSION,
           );
-          if (!canAccessBackoffice) {
-            this.errorMessage.set(
-              'Tu cuenta no tiene permisos para acceder al panel administrativo.',
-            );
+          if (canAccessBackoffice) {
+            void this.router.navigateByUrl(this.getSafeReturnUrl());
             return;
           }
-          void this.router.navigateByUrl(this.getSafeReturnUrl());
+
+          const canAccessSelfProfile =
+            response.user.playerKey != null &&
+            SELF_PROFILE_PERMISSIONS.some((slug) => response.user.permissions.includes(slug));
+          if (canAccessSelfProfile) {
+            void this.router.navigateByUrl('/my-profile');
+            return;
+          }
+
+          this.errorMessage.set(
+            'Tu cuenta no tiene permisos para acceder al panel administrativo.',
+          );
         },
         error: (err: unknown) => {
           if (err instanceof HttpErrorResponse) {
