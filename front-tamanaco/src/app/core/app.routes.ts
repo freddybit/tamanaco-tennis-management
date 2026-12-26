@@ -6,6 +6,7 @@ import { ManagePlayers } from '../features/players/pages/manage-players/manage-p
 import { CreatePlayers } from '../features/players/pages/create-players/create-players';
 import { DetailsPlayer } from '../features/players/pages/details-player/details-player';
 import { ManageTournaments } from '../features/tournaments/pages/manage-tournaments/manage-tournaments';
+import { TournamentWorkspace } from '../features/tournaments/pages/tournament-workspace/tournament-workspace';
 import { ManageFinances } from '../features/finances/pages/manage-finances/manage-finances';
 import { AccountDetails } from '../features/finances/pages/account-details/account-details';
 import { ManageProducts } from '../features/finances/pages/manage-products/manage-products';
@@ -65,6 +66,12 @@ export const routes: Routes = [
       {
         path: 'tournaments',
         component: ManageTournaments,
+        canActivate: [permissionGuard],
+        data: { permissions: ['tournaments:read'] },
+      },
+      {
+        path: 'tournaments/:id',
+        component: TournamentWorkspace,
         canActivate: [permissionGuard],
         data: { permissions: ['tournaments:read'] },
       },

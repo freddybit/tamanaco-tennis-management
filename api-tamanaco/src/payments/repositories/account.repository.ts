@@ -87,11 +87,28 @@ export class AccountRepository {
   }
 
   async findAvailableParticipationsByPlayer(playerKey: number): Promise<Participation[]> {
+    const account = await this.typeOrmRepository.findOne({
+      where: { player_profileKey: playerKey },
+    });
+    if (!account) {
+      return [];
+    }
+
     return await this.participationRepository
       .createQueryBuilder('part')
       .leftJoinAndSelect('part.tournament', 'tournament')
-      .leftJoinAndSelect('part.charge', 'charge')
-      .where('part.player_profileKey = :playerKey', { playerKey })
+      .leftJoin('part.double', 'double')
+      .leftJoin('double.playerDoubles', 'pd')
+      .leftJoin(
+        'part.charges',
+        'charge',
+        'charge.account_accountKey = :accountKey',
+        { accountKey: account.accountKey },
+      )
+      .where(
+        '(part.player_profileKey = :playerKey OR pd.player_profileKey = :playerKey)',
+        { playerKey },
+      )
       .andWhere('charge.chargeKey IS NULL')
       .orderBy('part.startDate', 'DESC')
       .getMany();

@@ -1,0 +1,20 @@
+.manual-slots { padding: 0.85rem; border: 1px solid #e0e7ff; border-radius: 10px; background: #f7f7ff; margin-bottom: 1rem; display: flex; flex-direction: column; gap: 0.65rem; }
+.manual-slots h4, .sets-head h4 { margin: 0; font-size: 0.86rem; color: var(--deep-color, #041162); }
+.result-form { display: flex; flex-direction: column; gap: 0.9rem; }
+.row-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 0.8rem; }
+.field { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.82rem; font-weight: 600; color: #334155; min-width: 0; }
+.field select { width: 100%; min-width: 0; padding: 0.5rem 0.7rem; border: 1px solid #cbd5e1; border-radius: 8px; }
+.sets-box { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.75rem; border: 1px solid #e2e8f0; border-radius: 10px; }
+.sets-head { display: flex; justify-content: space-between; align-items: center; }
+.set-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.set-lbl { width: 46px; font-size: 0.8rem; font-weight: 600; color: #475569; }
+.set-row input[type='number'] { width: 56px; padding: 0.35rem 0.45rem; border: 1px solid #cbd5e1; border-radius: 6px; text-align: center; }
+.tb-inp { width: 48px !important; }
+.chk { display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.78rem; color: #334155; }
+.btn-link { background: none; border: none; color: var(--btn-color, #1c47c6); font-weight: 600; cursor: pointer; font-size: 0.8rem; }
+.btn-del { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; border-radius: 6px; padding: 0.25rem 0.45rem; cursor: pointer; }
+.alert-error { margin-bottom: 0.75rem; padding: 0.65rem 0.85rem; border-radius: 8px; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; font-size: 0.84rem; }
+.actions { display: flex; justify-content: flex-end; gap: 0.6rem; }
+.btn-ghost, .btn-secondary { padding: 0.5rem 0.95rem; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; color: #334155; font-weight: 600; cursor: pointer; align-self: flex-start; }
+.btn-primary { padding: 0.52rem 1.15rem; border-radius: 8px; border: none; background: linear-gradient(135deg, var(--deep-color, #041162), var(--btn-color, #1c47c6)); color: #fff; font-weight: 600; cursor: pointer; }
+.btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }

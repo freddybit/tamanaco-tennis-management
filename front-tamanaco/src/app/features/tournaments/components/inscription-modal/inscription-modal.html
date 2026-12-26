@@ -1,0 +1,89 @@
+<app-finance-modal
+  [open]="open()"
+  [title]="isDoubles() ? 'Inscribir Pareja (Dobles)' : 'Inscribir Jugador (Singles)'"
+  [subtitle]="tournament().tourName"
+  size="md"
+  (closed)="onClose()"
+>
+  @if (errorMessage()) {
+    <div class="alert-error" role="alert">{{ errorMessage() }}</div>
+  }
+
+  <form class="insc-form" [formGroup]="form" (ngSubmit)="onSubmit()">
+    <label class="field">
+      <span>Buscar jugador</span>
+      <input type="text" placeholder="Nombre o cédula..." formControlName="search" />
+    </label>
+
+    <div class="row-2">
+      <label class="field">
+        <span>{{ isDoubles() ? 'Jugador 1' : 'Jugador' }}</span>
+        <select formControlName="playerOneKey">
+          <option [ngValue]="null">Selecciona un jugador...</option>
+          @for (p of filteredPlayers(); track p.profileKey) {
+            <option [ngValue]="p.profileKey">
+              {{ p.firstName }} {{ p.firstLastname }}
+              @if (p.docNumber) { ({{ p.docNumber }}) }
+              @if (p.statusName === 'Moroso') { · ⚠ Moroso }
+            </option>
+          }
+        </select>
+      </label>
+
+      @if (isDoubles()) {
+        <label class="field">
+          <span>Jugador 2</span>
+          <select formControlName="playerTwoKey">
+            <option [ngValue]="null">Selecciona compañero...</option>
+            @for (p of filteredPlayers(); track p.profileKey) {
+              <option [ngValue]="p.profileKey" [disabled]="p.profileKey === form.controls.playerOneKey.value">
+                {{ p.firstName }} {{ p.firstLastname }}
+                @if (p.docNumber) { ({{ p.docNumber }}) }
+                @if (p.statusName === 'Moroso') { · ⚠ Moroso }
+              </option>
+            }
+          </select>
+        </label>
+      }
+    </div>
+
+    <label class="field">
+      <span>Cuota de inscripción (USD)</span>
+      <input type="text" inputmode="decimal" formControlName="amount" placeholder="0.00" />
+      @if (amountInvalid()) {
+        <small class="field-err">Ingresa un monto válido >= 0 con máximo 2 decimales.</small>
+      }
+    </label>
+
+    @if (delinquentAlerts().length > 0) {
+      <div class="alert-warning" role="status">
+        <strong>Alerta financiera (no bloqueante):</strong>
+        {{ delinquentAlerts().join(', ') }} está(n) en estado <b>Moroso</b>. Puedes continuar con la inscripción si lo autoriza la administración.
+      </div>
+    }
+
+    @if (!amountInvalid()) {
+      <div class="charge-preview">
+        <strong>Cargo automático al confirmar:</strong>
+        @if (effectiveAmount() <= 0) {
+          <span>Inscripción gratuita ($0.00) — no se generará cargo.</span>
+        } @else if (isDoubles()) {
+          <span>
+            Split 50/50 exacto:
+            <b>Jugador 1: {{ splitPreview()[0] | currency: 'USD' : 'symbol' : '1.2-2' }}</b> ·
+            <b>Jugador 2: {{ splitPreview()[1] | currency: 'USD' : 'symbol' : '1.2-2' }}</b>
+          </span>
+        } @else {
+          <span><b>{{ effectiveAmount() | currency: 'USD' : 'symbol' : '1.2-2' }}</b> en la cuenta del jugador.</span>
+        }
+      </div>
+    }
+
+    <footer class="actions">
+      <button type="button" class="btn-ghost" (click)="onClose()">Cancelar</button>
+      <button type="submit" class="btn-primary" [disabled]="!canSubmit()">
+        {{ isSubmitting() ? 'Inscribiendo...' : 'Confirmar inscripción' }}
+      </button>
+    </footer>
+  </form>
+</app-finance-modal>

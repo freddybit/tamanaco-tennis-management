@@ -1,9 +1,11 @@
-import { Check, Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from "typeorm";
+import { Check, Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, Unique } from "typeorm";
 import { Match } from "./match.entity";
 import { Double } from "../../players/entities/double.entity";
 import { Player } from "../../players/entities/player.entity";
 
 @Entity('playermatch')
+@Unique('PlayerMatch_Match_Slot_UQ', ['match_matchKey', 'slotNumber'])
+@Check('PlayerMatch_Slot_Check', 'slotnumber IN (1, 2)')
 @Check('Arc_Player_Double_Check', '((double_doublekey IS NOT NULL AND player_profilekey IS NULL) OR (player_profilekey IS NOT NULL AND double_doublekey IS NULL))')
 export class PlayerMatch {
 
@@ -12,6 +14,9 @@ export class PlayerMatch {
 
     @Column({ name: 'matchdate', type: 'timestamp' })
     matchDate!: Date;
+
+    @Column({ name: 'slotnumber', type: 'smallint', default: 1 })
+    slotNumber!: number;
 
     @Column({ name: 'match_matchkey', type: 'int' })
     match_matchKey!: number;

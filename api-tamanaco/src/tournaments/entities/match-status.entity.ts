@@ -1,7 +1,8 @@
-import { Column, Entity, OneToMany, PrimaryGeneratedColumn } from "typeorm";
+import { Column, Entity, OneToMany, PrimaryGeneratedColumn, Unique } from "typeorm";
 import { RecordStatusMatch } from "./record-status-match.entity";
 
 @Entity('matchstatus')
+@Unique('MatchStatus_StatusName_UQ', ['statusName'])
 export class MatchStatus {
 
     @PrimaryGeneratedColumn({ name: 'matchstatuskey', type: 'int' })

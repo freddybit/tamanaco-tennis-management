@@ -21,6 +21,15 @@ export class Tournament {
     @Column({ name: 'enddate', type: 'timestamp', nullable: true })
     endDate!: Date | null;
 
+    @Column({ name: 'status', type: 'varchar', length: 30, default: 'DRAFT' })
+    status!: string;
+
+    @Column({ name: 'modality', type: 'varchar', length: 20, default: 'SINGLES' })
+    modality!: string;
+
+    @Column({ name: 'defaultfee', type: 'numeric', precision: 10, scale: 2, default: 0 })
+    defaultFee!: number;
+
     @Column({ name: 'tenniscategory_catkey', type: 'int' })
     tennisCategory_catKey!: number;
 

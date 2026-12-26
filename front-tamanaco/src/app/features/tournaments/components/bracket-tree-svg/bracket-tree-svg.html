@@ -1,0 +1,84 @@
+<section class="bracket-wrapper">
+  <header class="bracket-toolbar">
+    <h3>{{ title() }}</h3>
+    <div class="zoom-controls" aria-label="Controles de zoom">
+      <button type="button" (click)="zoomOut()" title="Alejar">−</button>
+      <span>{{ (zoom() * 100).toFixed(0) }}%</span>
+      <button type="button" (click)="zoomIn()" title="Acercar">+</button>
+      <button type="button" class="btn-fit" (click)="resetZoom()">Ajustar</button>
+    </div>
+  </header>
+
+  @if (layout().nodes.length === 0) {
+    <div class="bracket-empty">
+      Aún no hay partidos generados en esta fase. Asigna participantes y pulsa <b>Generar cuadro</b>.
+    </div>
+  } @else {
+    <div class="bracket-viewport">
+      <div
+        class="bracket-canvas"
+        [style.width.px]="layout().width"
+        [style.height.px]="layout().height"
+        [style.transform]="'scale(' + zoom() + ')'"
+      >
+        @for (r of layout().rounds; track r.roundNumber) {
+          <div class="round-header" [style.left.px]="r.x">{{ r.label }}</div>
+        }
+
+        <svg
+          class="bracket-svg"
+          [attr.width]="layout().width"
+          [attr.height]="layout().height"
+          [attr.viewBox]="'0 0 ' + layout().width + ' ' + layout().height"
+          aria-hidden="true"
+        >
+          @for (edge of layout().edges; track edge.id) {
+            <path
+              [attr.d]="edge.d"
+              [class.edge-winner]="edge.type === 'winner'"
+              [class.edge-loser]="edge.type === 'loser'"
+            />
+          }
+        </svg>
+
+        @for (node of layout().nodes; track node.match.matchKey) {
+          <div
+            class="match-card"
+            [class.is-clickable]="!readOnly()"
+            [class.is-bye]="node.match.isBye"
+            [class.is-done]="node.match.status === 'COMPLETED' || node.match.status === 'WALKOVER' || node.match.status === 'RETIRED'"
+            [style.left.px]="node.x"
+            [style.top.px]="node.y"
+            [style.width.px]="node.width"
+            [style.height.px]="node.height"
+            (click)="onMatchClick(node.match)"
+          >
+            @for (slot of node.match.slots; track slot.slotNumber) {
+              <div
+                class="slot-row"
+                [class.winner]="isWinner(node.match, slot.participationKey)"
+                [class.highlighted]="isHighlighted(slot.participationKey)"
+              >
+                <span class="seed-tag">
+                  @if (slot.seedNumber) { [{{ slot.seedNumber }}] }
+                </span>
+                <span class="player-name" [class.bye-text]="node.match.isBye && slot.slotNumber === 2">
+                  {{ slot.label }}
+                </span>
+                @if (slot.entryType === 'RANKING_BYE' || slot.entryType === 'WILDCARD') {
+                  <span class="entry-pill">{{ slot.entryType === 'WILDCARD' ? 'WC' : 'BYE' }}</span>
+                }
+              </div>
+            }
+            <footer class="match-meta">
+              <span class="status-chip">{{ statusLabels[node.match.status] || node.match.status }}</span>
+              @if (node.match.sets.length > 0) {
+                <span class="score-text">{{ formatSetSummary(node.match.sets) }}</span>
+              }
+            </footer>
+          </div>
+        }
+      </div>
+    </div>
+  }
+</section>

@@ -7,6 +7,9 @@ ALTER TABLE Email ADD CONSTRAINT Email_Player_FK FOREIGN KEY (Player_profileKey)
 ALTER TABLE IdentityDocument ADD CONSTRAINT IdentityDocument_Player_FK FOREIGN KEY (Player_profileKey) REFERENCES Player (profileKey) ON DELETE CASCADE;
 
 ALTER TABLE Match ADD CONSTRAINT Match_TournamentStage_FK FOREIGN KEY (TournamentStage_tournamentStageKey) REFERENCES TournamentStage (tournamentStageKey) ON DELETE CASCADE;
+ALTER TABLE Match ADD CONSTRAINT Match_NextWinner_FK FOREIGN KEY (nextWinnerMatchKey) REFERENCES Match (matchKey) ON DELETE SET NULL;
+ALTER TABLE Match ADD CONSTRAINT Match_NextLoser_FK FOREIGN KEY (nextLoserMatchKey) REFERENCES Match (matchKey) ON DELETE SET NULL;
+ALTER TABLE Match ADD CONSTRAINT Match_WinnerParticipation_FK FOREIGN KEY (winnerParticipationKey) REFERENCES Participation (parKey) ON DELETE SET NULL;
 
 ALTER TABLE Participation ADD CONSTRAINT Participation_Double_FK FOREIGN KEY (Double_doubleKey) REFERENCES Double (doubleKey) ON DELETE CASCADE;
 ALTER TABLE Participation ADD CONSTRAINT Participation_Player_FK FOREIGN KEY (Player_profileKey) REFERENCES Player (profileKey) ON DELETE CASCADE;
@@ -66,6 +69,9 @@ ALTER TABLE Tournament ADD CONSTRAINT Tournament_TennisCategory_FK FOREIGN KEY (
 
 ALTER TABLE TournamentStage ADD CONSTRAINT TournamentStage_Tournament_FK FOREIGN KEY (Tournament_tourKey) REFERENCES Tournament (tourKey) ON DELETE CASCADE;
 ALTER TABLE TournamentStage ADD CONSTRAINT TournamentStage_TournamentStage_FK FOREIGN KEY (TournamentStage_tournamentStageKey) REFERENCES TournamentStage (tournamentStageKey) ON DELETE CASCADE;
+
+ALTER TABLE TournamentStageLink ADD CONSTRAINT TournamentStageLink_Source_FK FOREIGN KEY (sourceStageKey) REFERENCES TournamentStage (tournamentStageKey) ON DELETE CASCADE;
+ALTER TABLE TournamentStageLink ADD CONSTRAINT TournamentStageLink_Target_FK FOREIGN KEY (targetStageKey) REFERENCES TournamentStage (tournamentStageKey) ON DELETE CASCADE;
 
 ALTER TABLE StageParticipation ADD CONSTRAINT StageParticipation_Stage_FK FOREIGN KEY (TournamentStage_tournamentStageKey) REFERENCES TournamentStage (tournamentStageKey) ON DELETE CASCADE;
 ALTER TABLE StageParticipation ADD CONSTRAINT StageParticipation_Participation_FK FOREIGN KEY (Participation_parKey) REFERENCES Participation (parKey) ON DELETE CASCADE;
