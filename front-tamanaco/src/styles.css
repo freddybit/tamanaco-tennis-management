@@ -25,6 +25,16 @@
   box-sizing: border-box;
 }
 
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+img {
+  max-width: 100%;
+}
+
 body {
   min-height: 100vh;
   font-size: 14px;

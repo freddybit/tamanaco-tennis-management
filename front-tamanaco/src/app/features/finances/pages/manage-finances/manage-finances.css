@@ -1,9 +1,11 @@
-:host { display: block; width: 100%; }
+:host { display: block; width: 100%; min-width: 0; max-width: 100%; }
 
 .finances-page {
   display: flex;
   flex-direction: column;
   gap: 1.15rem;
+  min-width: 0;
+  max-width: 100%;
   padding: 0.25rem 0.5rem 2rem;
 }
 
@@ -20,7 +22,7 @@
 
 .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
   gap: 0.9rem;
 }
 
@@ -28,6 +30,8 @@
   display: flex;
   align-items: center;
   gap: 0.85rem;
+  min-width: 0;
+  max-width: 100%;
   background: #ffffff;
   border: 1px solid #e2e8f0;
   border-radius: 13px;

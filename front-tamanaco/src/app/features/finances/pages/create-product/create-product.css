@@ -1,7 +1,16 @@
+:host {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
 .form-page {
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
+  min-width: 0;
+  max-width: 100%;
   padding: 1.5rem 2rem;
 }
 
@@ -12,7 +21,7 @@
 }
 
 .btn-back {
-  color: #047857;
+  color: var(--btn-color, #1c47c6);
   font-weight: 600;
   text-decoration: none;
   font-size: 0.9rem;

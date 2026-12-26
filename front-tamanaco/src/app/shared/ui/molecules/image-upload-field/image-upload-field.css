@@ -1,6 +1,8 @@
 :host {
   display: block;
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .upload-container {
@@ -8,6 +10,8 @@
   flex-direction: column;
   gap: 0.35rem;
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .field-label {
@@ -21,6 +25,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  min-width: 0;
+  max-width: 100%;
   border: 2px dashed var(--border-color, #cbd5e1);
   border-radius: var(--radius-md, 10px);
   background-color: var(--bg-app, #f8fafc);
@@ -32,8 +38,8 @@
 
 .dropzone:hover,
 .dropzone.is-dragging {
-  border-color: var(--primary, #10b981);
-  background-color: #f0fdf4;
+  border-color: var(--primary, #1c47c6);
+  background-color: #eef2ff;
 }
 
 .hidden-input {
@@ -60,7 +66,7 @@
 }
 
 .primary-text span {
-  color: var(--primary, #10b981);
+  color: var(--primary, #1c47c6);
   font-weight: 600;
 }
 

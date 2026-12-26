@@ -1,6 +1,8 @@
-:host { display: block; width: 100%; }
+:host { display: block; width: 100%; min-width: 0; max-width: 100%; }
 
 .table-container {
+  min-width: 0;
+  max-width: 100%;
   background: #ffffff;
   border: 1px solid #e2e8f0;
   border-radius: 14px;
@@ -18,7 +20,7 @@
   border-bottom: 1px solid #e2e8f0;
 }
 
-.search-box { position: relative; display: flex; align-items: center; flex: 1; min-width: 240px; max-width: 420px; }
+.search-box { position: relative; display: flex; align-items: center; flex: 1 1 220px; min-width: 0; width: 100%; max-width: 420px; }
 .search-box svg { position: absolute; left: 0.8rem; color: #64748b; pointer-events: none; }
 
 .search-input {
@@ -32,7 +34,7 @@
 
 .search-input:focus { outline: none; border-color: var(--btn-color, #1c47c6); box-shadow: 0 0 0 3px rgba(28, 71, 198, 0.12); }
 .results-count { font-size: 0.84rem; color: #64748b; }
-.table-scroll { overflow-x: auto; }
+.table-scroll { width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .data-table { width: 100%; border-collapse: collapse; font-size: 0.89rem; text-align: left; }
 .data-table caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
 .data-table th, .data-table td { padding: 0.82rem 1rem; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
@@ -59,7 +61,7 @@
 .chip-slate { background: #f1f5f9; color: #334155; }
 .muted { color: #94a3b8; font-size: 0.82rem; }
 
-.actions-cell { display: inline-flex; align-items: center; gap: 0.35rem; }
+.actions-cell { display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap; }
 .btn-action {
   width: 32px;
   height: 32px;
@@ -94,6 +96,6 @@
   color: #475569;
 }
 
-.pagination-controls { display: flex; align-items: center; gap: 0.4rem; }
+.pagination-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
 .select-size, .btn-page { padding: 0.35rem 0.65rem; border: 1px solid #cbd5e1; border-radius: 7px; background: #ffffff; font-size: 0.81rem; cursor: pointer; }
 .btn-page:disabled { opacity: 0.45; cursor: not-allowed; }

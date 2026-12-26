@@ -1,9 +1,11 @@
-:host { display: block; width: 100%; }
+:host { display: block; width: 100%; min-width: 0; max-width: 100%; }
 
 .form-layout {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
+  min-width: 0;
+  max-width: 100%;
   background-color: #ffffff;
   border: 1px solid #e2e8f0;
   border-radius: 14px;
@@ -12,12 +14,15 @@
 }
 
 @media (min-width: 1024px) {
-  .form-layout { grid-template-columns: 1fr 1fr; align-items: start; }
+  .form-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
 }
 
-.form-column { display: flex; flex-direction: column; gap: 1.25rem; min-width: 0; }
+.form-column { display: flex; flex-direction: column; gap: 1.25rem; min-width: 0; max-width: 100%; }
 
 .form-section {
+  min-inline-size: 0;
+  min-width: 0;
+  max-width: 100%;
   border: 1px solid #e2e8f0;
   border-radius: 11px;
   padding: 1.15rem 1.3rem;
@@ -34,11 +39,17 @@
   padding: 0 0.5rem;
 }
 
-.section-header { display: flex; justify-content: space-between; align-items: center; }
-.grid-subfields { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0.85rem; }
-.phone-grid { display: grid; grid-template-columns: 80px 90px 1fr; gap: 0.5rem; }
-.dynamic-row { display: flex; align-items: flex-end; gap: 0.5rem; margin-bottom: 0.45rem; }
-.flex-grow { flex: 1; }
+.section-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; }
+.grid-subfields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); gap: 0.85rem; min-width: 0; }
+.grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 0.85rem; min-width: 0; }
+.grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 0.85rem; min-width: 0; }
+.phone-grid { display: grid; grid-template-columns: minmax(62px, 78px) minmax(68px, 86px) minmax(0, 1fr); gap: 0.5rem; min-width: 0; }
+@media (max-width: 520px) {
+  .phone-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .phone-grid > :last-child { grid-column: 1 / -1; }
+}
+.dynamic-row { display: flex; align-items: flex-end; gap: 0.5rem; margin-bottom: 0.45rem; min-width: 0; max-width: 100%; }
+.flex-grow { flex: 1; min-width: 0; max-width: 100%; }
 
 .btn-ghost {
   background: #eef2ff;
@@ -60,6 +71,7 @@
   border-radius: 8px;
   height: 38px;
   width: 38px;
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -69,6 +81,7 @@
 .form-actions {
   grid-column: 1 / -1;
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.75rem;
   padding-top: 1.15rem;

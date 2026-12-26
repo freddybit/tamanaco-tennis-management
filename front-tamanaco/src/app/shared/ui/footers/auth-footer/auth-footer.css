@@ -5,6 +5,8 @@ footer {
   flex-wrap: wrap;
   gap: 0.5rem;
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   min-height: 54px;
   padding: 0.75rem 2rem;
   background: #ffffff;

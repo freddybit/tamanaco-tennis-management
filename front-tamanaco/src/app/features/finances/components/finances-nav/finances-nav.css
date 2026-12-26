@@ -1,6 +1,12 @@
+:host {
+  display: block;
+  max-width: 100%;
+}
+
 .finances-nav {
   display: inline-flex;
   flex-wrap: wrap;
+  max-width: 100%;
   gap: 0.35rem;
   padding: 0.35rem;
   background: #ffffff;

@@ -3,6 +3,8 @@
   flex-direction: column;
   min-height: 100vh;
   width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
   box-sizing: border-box;
   background-color: var(--bg-app, #f6f7fb);
 }
@@ -11,13 +13,16 @@
   display: flex;
   flex: 1;
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
   min-height: 0;
 }
 
 .content {
   flex: 1;
-  overflow-y: auto;
   min-width: 0;
+  max-width: 100%;
+  overflow-x: clip;
   padding: 1.5rem 1.75rem;
   box-sizing: border-box;
   background-color: var(--bg-app, #f6f7fb);

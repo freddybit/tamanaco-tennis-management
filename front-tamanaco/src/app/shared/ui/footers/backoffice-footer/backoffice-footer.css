@@ -2,6 +2,10 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  width: 100%;
+  max-width: 100%;
   padding: 0.85rem 1.75rem;
   background: #ffffff;
   border-top: 1px solid #e2e8f0;

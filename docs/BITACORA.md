@@ -21,6 +21,29 @@
 
 ---
 
+## 2026-12-25 — [UI-OVERFLOW] Corrección de Desbordamiento Visual y Responsivo en Frontend
+- **Equipo / Fase**: Equipo 3 — Implementación Frontend (`front-tamanaco/`)
+- **Rama / PR**: `feat/finances-ui-modals-ux`
+- **Spec / Diseño**: Corrección visual sobre la unificación UI de `feat/finances-ui-modals-ux`
+- **Cambios realizados**:
+  - **Shell global y Auth** (`styles.css`, `backoffice-layout.css`, `backoffice-sidebar.css`, `backoffice-footer.css`, `auth-layout.css`, `auth-header.css`, `auth-footer.css`, `login.css`):
+    - Aplicado `overflow-x: clip` en `html`, `body`, `.layout-container` y `.content` (sin `overflow-x: hidden`) para preservar `position: sticky` en `#sidebar` y evitar scrollbars horizontales/anidados.
+    - Corregido `#sidebar.close` en escritorio (ocultando texto, `.user-btn`, chevron y submenús para centrar íconos) y la especificidad móvil `@media (max-width: 800px)` (`#sidebar, #sidebar.close`) para que la barra inferior ocupe `100%` y permita desplegar `.sub-menu.show` (`overflow: visible`); `#sidebar` en escritorio ahora usa `overflow-y: auto; flex-shrink: 0;`.
+    - `auth-layout.css` y `login.css` migrados a flex-column eliminando el `min-height: calc(100vh - 122px)` rígido.
+  - **Moléculas y módulo Jugadores** (`form-field.css`, `select-field.css`, `image-upload-field.css`, `player-create-form.css`, `create-players.css`, `manage-players.css`, `players-table.css`, `details-player.css`):
+    - Añadido `:host { display: block; width: 100%; min-width: 0; max-width: 100%; }` y `min-width: 0; max-width: 100%;` en controles/selects (con `text-overflow: ellipsis`).
+    - En `player-create-form.css`: `min-inline-size: 0` en `<fieldset class="form-section">`, `minmax(0, 1fr)` en `.form-layout`, definición de las clases faltantes `.grid-2` y `.grid-3`, y `.phone-grid` responsivo.
+    - En `image-upload-field.css`: unificado hover/acento a índigo (`#eef2ff` / `--primary`) y contención `min-width: 0`.
+    - En tablas/perfiles: `.search-box` flexible (`min-width: 0`), `overflow-wrap: anywhere` en `dd`/`li` y `.secondary-photo` fluida.
+  - **Finanzas y Torneos** (`finance-modal.css`, `finances-nav.css`, `finances-player-table.css`, `manage-finances.css`, `account-details.css`, `manage-products.css`, `manage-payments.css`, `product-create-form.css`, `create-product.css`, `player-self-profile.css`, `manage-tournaments.css`):
+    - Modales `FinanceModal` acotados con `min(..., 100%)` y `.modal-body` con `overflow-x: hidden; overflow-y: auto;`.
+    - Contención `min-width: 0; max-width: 100%;` en contenedores, `<label>`, `<select>`, `<input>`, `.alloc-row` con `flex-wrap: wrap`, `minmax(min(Xpx, 100%), 1fr)` en todos los grids y `white-space: nowrap` en píldoras/montos.
+- **Decisiones tomadas**: no extraer CSS global para silenciar los 3 warnings `anyComponentStyle` (`>4kB`, todos `<8kB`: `details-player.css` 4.33 kB, `backoffice-sidebar.css` 4.43 kB, `account-details.css` 6.16 kB) evitando colisiones de especificidad entre vistas.
+- **Verificación y SQA**: `tsc -p tsconfig.app.json --noEmit` (0 errores), `ng build --configuration production` (exit 0, 3 rutas prerenderizadas; warning preexistente de bundle inicial 648.69 kB y 3 warnings de estilo `>4kB`/`<8kB`), Vitest **`12/12` suites, `34/34` tests PASSED**.
+- **Pendientes / Bloqueos**: Pendiente revisión visual del usuario y confirmación para push + PR de `feat/finances-ui-modals-ux` hacia `dev`.
+
+---
+
 ## 2026-12-25 — [UI-FINANCES] Modales y Mejora Visual UI/UX del Módulo de Finanzas
 - **Equipo / Fase**: Equipo 3 — Implementación Frontend (`front-tamanaco/`)
 - **Rama / PR**: `feat/finances-ui-modals-ux` (creada desde `dev`)

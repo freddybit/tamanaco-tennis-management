@@ -1,13 +1,24 @@
+:host {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
 .product-form {
   display: flex;
   flex-direction: column;
   gap: 1rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .field-group {
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .field-group label {
@@ -19,6 +30,8 @@
 .field-group input,
 .field-group textarea {
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
   padding: 0.62rem 0.82rem;
   border: 1px solid #cbd5e1;
   border-radius: 9px;
@@ -56,8 +69,9 @@
 
 .row-2 {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
   gap: 0.9rem;
+  min-width: 0;
 }
 
 .field-error {
@@ -86,6 +100,7 @@
 
 .form-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.65rem;
   padding-top: 0.35rem;

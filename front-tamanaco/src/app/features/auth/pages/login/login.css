@@ -1,6 +1,14 @@
+:host {
+  display: flex;
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+}
+
 article {
   width: 100%;
-  min-height: calc(100vh - 122px);
+  flex: 1;
+  min-height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -16,6 +24,7 @@ section {
   flex-direction: column;
   align-items: center;
   width: 100%;
+  min-width: 0;
   max-width: 430px;
   padding: 2.35rem 2.1rem;
   background: #ffffff;

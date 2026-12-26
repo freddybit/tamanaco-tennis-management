@@ -1,8 +1,17 @@
+:host {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
 .field-group {
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
 }
 
 label {
@@ -15,6 +24,8 @@ label {
 
 input {
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
   padding: 0.58rem 0.8rem;
   border: 1px solid #cbd5e1;
   border-radius: 8px;
