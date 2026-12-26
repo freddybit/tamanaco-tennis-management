@@ -1,0 +1,59 @@
+<article class="players-page">
+  <header class="page-header">
+    <div>
+      <h1>Jugadores</h1>
+      <p class="subtitle">Directorio oficial de afiliados, categorías y clubes de la Liga de Tenis Tamanaco.</p>
+    </div>
+    @if (authService.hasPermission('players:create')) {
+      <a routerLink="/backoffice/players/new" class="btn-primary" title="Registrar jugador">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+        <span>Registrar jugador</span>
+      </a>
+    }
+  </header>
+
+  @if (!isLoading()) {
+    <section class="kpi-grid" aria-label="Resumen de jugadores">
+      <div class="kpi-card">
+        <div class="kpi-icon icon-blue">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        </div>
+        <div>
+          <span class="kpi-label">Jugadores registrados</span>
+          <strong class="kpi-value">{{ playersCount() }}</strong>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon icon-indigo">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/></svg>
+        </div>
+        <div>
+          <span class="kpi-label">Clubes afiliados activos</span>
+          <strong class="kpi-value">{{ clubsCount() }}</strong>
+        </div>
+      </div>
+    </section>
+  }
+
+  @if (errorMessage()) {
+    <section class="error-banner" role="alert">
+      <p>{{ errorMessage() }}</p>
+      <button type="button" class="btn-retry" (click)="fetchPlayers()">Reintentar</button>
+    </section>
+  }
+
+  @if (isLoading()) {
+    <section class="loading-card">
+      <p>Cargando jugadores...</p>
+    </section>
+  } @else {
+    <section>
+      <players-table
+        [players]="players()"
+        (deletePlayer)="handleDeletePlayer($event)"
+      ></players-table>
+    </section>
+  }
+</article>

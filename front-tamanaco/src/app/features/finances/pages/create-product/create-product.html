@@ -1,0 +1,22 @@
+<article class="form-page">
+  <header class="page-topbar">
+    <a routerLink="/backoffice/finances/products" class="btn-back">← Volver a productos</a>
+    <h1>{{ editingProduct() ? 'Editar Producto' : 'Nuevo Producto' }}</h1>
+  </header>
+
+  @if (errorMessage()) {
+    <section class="error-banner" role="alert">
+      <p>{{ errorMessage() }}</p>
+    </section>
+  }
+
+  @if (isLoading()) {
+    <section class="loading-card"><p>Cargando producto...</p></section>
+  } @else {
+    <app-product-create-form
+      [initialProduct]="editingProduct()"
+      [isSubmitting]="isSubmitting()"
+      (submitProduct)="onSave($event)"
+    />
+  }
+</article>

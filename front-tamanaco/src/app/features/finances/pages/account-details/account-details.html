@@ -1,0 +1,400 @@
+<article class="account-page">
+  <header class="topbar">
+    <a routerLink="/backoffice/finances" class="back-link">← Volver a cuentas corrientes</a>
+    @if (account(); as acc) {
+      <a [routerLink]="['/backoffice/players', acc.player.profileKey]" class="back-link">
+        Ver ficha deportiva →
+      </a>
+    }
+  </header>
+
+  @if (successMessage()) {
+    <section class="success-banner" role="status">{{ successMessage() }}</section>
+  }
+  @if (errorMessage()) {
+    <section class="error-banner" role="alert">
+      <span>{{ errorMessage() }}</span>
+      <button type="button" class="btn-retry" (click)="loadAll()">Reintentar</button>
+    </section>
+  }
+
+  @if (isLoading()) {
+    <section class="state-card">Cargando estado de cuenta...</section>
+  } @else if (account(); as acc) {
+    <section class="summary-card">
+      <div class="hero-top">
+        <div class="identity-row">
+          <div class="avatar">{{ getInitials(acc.player.fullName) }}</div>
+          <div>
+            <h1>{{ acc.player.fullName }}</h1>
+            <p class="subtitle">
+              Cuenta #{{ acc.accountNumber }} · {{ accountStatusLabel(acc.statusAccount) }}
+              @if (acc.player.docNumber) { · {{ acc.player.docType }}-{{ acc.player.docNumber }} }
+            </p>
+          </div>
+        </div>
+        <span
+          class="status-pill"
+          [class.pill-delinquent]="acc.delinquencyStatus === 'Moroso'"
+          [class.pill-ok]="acc.delinquencyStatus === 'Al día'"
+        >
+          {{ acc.delinquencyStatus }}
+        </span>
+      </div>
+
+      <div class="metrics">
+        <div class="metric-box">
+          <span class="label">Saldo actual (USD)</span>
+          <strong [class.negative]="acc.balance < 0" [class.positive]="acc.balance > 0">
+            {{ acc.balance | currency: 'USD' : 'symbol' : '1.2-2' }}
+          </strong>
+        </div>
+        <div class="metric-box">
+          <span class="label">Límite de crédito</span>
+          <strong>{{ acc.creditLimit | currency: 'USD' : 'symbol' : '1.2-2' }}</strong>
+        </div>
+        <div class="metric-box">
+          <span class="label">Crédito disponible</span>
+          <strong>{{ acc.availableCredit | currency: 'USD' : 'symbol' : '1.2-2' }}</strong>
+        </div>
+      </div>
+
+      <div class="actions-bar">
+        @if (authService.hasPermission('payments:create')) {
+          <button type="button" class="btn-primary" (click)="openPanel('charge')">+ Generar cargo</button>
+          <button type="button" class="btn-secondary" (click)="openPanel('payment')">+ Registrar pago</button>
+        }
+        @if (authService.hasPermission('payments:update')) {
+          <button type="button" class="btn-secondary" (click)="openPanel('settings')">Ajustar cuenta</button>
+        }
+        <button type="button" class="btn-secondary" [disabled]="isExporting()" (click)="exportStatement('pdf')">
+          {{ isExporting() ? 'Generando...' : 'Estado PDF' }}
+        </button>
+        <button type="button" class="btn-secondary" [disabled]="isExporting()" (click)="exportStatement('csv')">
+          Estado CSV
+        </button>
+        <button type="button" class="btn-mini" [disabled]="isExporting()" (click)="exportAccountCharges('xlsx')">
+          Cargos (.xlsx)
+        </button>
+        <button type="button" class="btn-mini" [disabled]="isExporting()" (click)="exportAccountPayments('xlsx')">
+          Pagos (.xlsx)
+        </button>
+      </div>
+    </section>
+
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" [class.active]="activeTab() === 'charges'" (click)="activeTab.set('charges')">
+        Cargos ({{ acc.charges.length }})
+      </button>
+      <button type="button" role="tab" [class.active]="activeTab() === 'payments'" (click)="activeTab.set('payments')">
+        Pagos ({{ acc.payments.length }})
+      </button>
+    </div>
+
+    @if (activeTab() === 'charges') {
+      <section class="table-card">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Concepto</th>
+              <th>Origen</th>
+              <th>Monto (USD)</th>
+              <th>Abonado</th>
+              <th>Restante</th>
+              <th>Estado</th>
+              @if (authService.hasPermission('payments:update') || authService.hasPermission('payments:delete')) {
+                <th>Acciones</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (ch of acc.charges; track ch.chargeKey) {
+              <tr>
+                <td>{{ ch.chargeDate | date: 'dd/MM/yyyy' }}</td>
+                <td>
+                  <strong>{{ ch.description }}</strong>
+                  @if (ch.chargeStatus === 'PARTIAL') {
+                    <div class="progress-track" aria-label="Progreso de pago">
+                      <div class="progress-fill" [style.width.%]="chargeProgressPercent(ch)"></div>
+                    </div>
+                  }
+                </td>
+                <td>{{ chargeOriginLabel(ch) }}</td>
+                <td class="money">{{ ch.chargeAmount | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
+                <td class="money">{{ ch.paidAmount | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
+                <td class="money">{{ ch.balanceRemaining | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
+                <td><span class="charge-badge charge-{{ ch.chargeStatus }}">{{ chargeStatusLabel(ch.chargeStatus) }}</span></td>
+                @if (authService.hasPermission('payments:update') || authService.hasPermission('payments:delete')) {
+                  <td class="row-actions">
+                    @if (authService.hasPermission('payments:update') && ch.chargeStatus !== 'CANCELLED') {
+                      <button type="button" class="btn-mini" (click)="onCancelCharge(ch)">Anular</button>
+                    }
+                    @if (authService.hasPermission('payments:delete')) {
+                      <button type="button" class="btn-danger" (click)="onDeleteCharge(ch)">Eliminar</button>
+                    }
+                  </td>
+                }
+              </tr>
+            } @empty {
+              <tr>
+                <td [attr.colspan]="(authService.hasPermission('payments:update') || authService.hasPermission('payments:delete')) ? 8 : 7" class="empty">
+                  No hay cargos registrados en esta cuenta.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </section>
+    } @else {
+      <section class="table-card">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Método</th>
+              <th>Monto Recibido</th>
+              <th>Divisa</th>
+              <th>Tasa</th>
+              <th>Monto Contable (USD)</th>
+              <th>Imputaciones / Saldo a favor</th>
+              <th>Emisor → Receptor</th>
+              @if (authService.hasPermission('payments:update') || authService.hasPermission('payments:delete')) {
+                <th>Acciones</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (p of acc.payments; track p.paymentKey) {
+              <tr>
+                <td>{{ p.paymentDate | date: 'dd/MM/yyyy' }}</td>
+                <td>{{ p.paymentMethodName || '—' }}</td>
+                <td class="money">{{ formatOriginalCurrency(p.originalAmount, p.badge) }}</td>
+                <td><span class="badge-pill">{{ p.badge }}</span></td>
+                <td>{{ formatExchangeRate(p.bolivarExchange, p.badge) }}</td>
+                <td class="money">{{ p.paymentAmount | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
+                <td>
+                  @for (alloc of p.allocations; track alloc.paymentAllocationKey) {
+                    <div class="alloc-chip">
+                      {{ alloc.chargeDescription || ('Cargo #' + alloc.charge_chargeKey) }}:
+                      {{ alloc.amountApplied | currency: 'USD' : 'symbol' : '1.2-2' }}
+                    </div>
+                  }
+                  @if (p.unallocatedAmount > 0) {
+                    <div class="credit-note">Saldo a favor: {{ p.unallocatedAmount | currency: 'USD' : 'symbol' : '1.2-2' }}</div>
+                  }
+                </td>
+                <td>{{ p.transmitter }} → {{ p.receptor }}</td>
+                @if (authService.hasPermission('payments:update') || authService.hasPermission('payments:delete')) {
+                  <td class="row-actions">
+                    @if (authService.hasPermission('payments:update')) {
+                      <button type="button" class="btn-mini" (click)="startEditPayment(p)">Editar</button>
+                    }
+                    @if (authService.hasPermission('payments:delete')) {
+                      <button type="button" class="btn-danger" (click)="onDeletePayment(p)">Eliminar</button>
+                    }
+                  </td>
+                }
+              </tr>
+            } @empty {
+              <tr>
+                <td [attr.colspan]="(authService.hasPermission('payments:update') || authService.hasPermission('payments:delete')) ? 9 : 8" class="empty">
+                  No hay pagos registrados en esta cuenta.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </section>
+    }
+
+    <app-finance-modal
+      [open]="activePanel() === 'settings' && authService.hasPermission('payments:update')"
+      title="Ajustar cuenta corriente"
+      subtitle="Define el límite de crédito y estado operativo de la cuenta."
+      size="sm"
+      (closed)="closePanel()"
+    >
+      @if (modalError()) { <div class="modal-error" role="alert">{{ modalError() }}</div> }
+      <form [formGroup]="accountSettingsForm" (ngSubmit)="submitAccountSettings()" class="grid-form">
+        <label>
+          Límite de crédito (USD)
+          <input type="number" step="0.01" min="0" formControlName="creditLimit" />
+        </label>
+        <label>
+          Estado de la cuenta
+          <select formControlName="statusAccount">
+            <option value="ACTIVE">Activa</option>
+            <option value="SUSPENDED">Suspendida</option>
+            <option value="CLOSED">Cerrada</option>
+          </select>
+        </label>
+        <div class="form-actions">
+          <button type="button" class="btn-secondary" (click)="closePanel()">Cancelar</button>
+          <button type="submit" class="btn-primary" [disabled]="isSubmitting()">
+            {{ isSubmitting() ? 'Guardando...' : 'Guardar cambios' }}
+          </button>
+        </div>
+      </form>
+    </app-finance-modal>
+
+    <app-finance-modal
+      [open]="activePanel() === 'charge' && authService.hasPermission('payments:create')"
+      title="Generar nuevo cargo (USD)"
+      subtitle="El precio base del producto se precarga y puede ajustarse según sede o marca."
+      size="md"
+      (closed)="closePanel()"
+    >
+      @if (modalError()) { <div class="modal-error" role="alert">{{ modalError() }}</div> }
+      <form [formGroup]="chargeForm" (ngSubmit)="submitCharge()" class="grid-form">
+        <label>
+          Origen del cargo
+          <select formControlName="origin" (change)="onOriginChange()">
+            <option value="product">Producto / Servicio</option>
+            <option value="participation">Inscripción de Torneo</option>
+          </select>
+        </label>
+
+        @if (chargeForm.controls.origin.value === 'product') {
+          <label>
+            Producto *
+            <select formControlName="product_productKey" (change)="onProductChange()">
+              <option [value]="0">Selecciona un producto...</option>
+              @for (prod of products(); track prod.productKey) {
+                <option [value]="prod.productKey">
+                  {{ prod.productDescription }} (base: {{ prod.productPrice | currency: 'USD' }})
+                </option>
+              }
+            </select>
+          </label>
+        } @else {
+          <label>
+            Inscripción disponible *
+            <select formControlName="participation_parKey" (change)="onParticipationChange()">
+              <option [value]="0">Selecciona inscripción...</option>
+              @for (part of availableParticipations(); track part.partKey) {
+                <option [value]="part.partKey">
+                  {{ part.tournamentName }} ({{ part.tournamentAmount | currency: 'USD' }})
+                </option>
+              }
+            </select>
+          </label>
+        }
+
+        <label>
+          Monto del cargo (USD — editable) *
+          <input type="number" step="0.01" min="0.01" formControlName="chargeAmount" />
+        </label>
+        <label>
+          Fecha del cargo *
+          <input type="date" formControlName="chargeDate" />
+        </label>
+        <div class="form-actions">
+          <button type="button" class="btn-secondary" (click)="closePanel()">Cancelar</button>
+          <button type="submit" class="btn-primary" [disabled]="isSubmitting()">
+            {{ isSubmitting() ? 'Emitiendo...' : 'Emitir cargo' }}
+          </button>
+        </div>
+      </form>
+    </app-finance-modal>
+
+    <app-finance-modal
+      [open]="activePanel() === 'payment' && (editingPayment() ? authService.hasPermission('payments:update') : authService.hasPermission('payments:create'))"
+      [title]="editingPayment() ? 'Editar pago #' + editingPayment()?.paymentKey : 'Registrar nuevo pago'"
+      subtitle="Ingresa el monto en la divisa recibida; el servidor lo convertirá automáticamente a USD."
+      size="lg"
+      (closed)="closePanel()"
+    >
+      @if (modalError()) { <div class="modal-error" role="alert">{{ modalError() }}</div> }
+      <form [formGroup]="paymentForm" (ngSubmit)="submitPayment()" class="grid-form">
+        <label>
+          Divisa recibida *
+          <select formControlName="badge" (change)="onBadgeChange()">
+            <option value="USD">USD — Dólar estadounidense</option>
+            <option value="VES">VES — Bolívar (Bs.)</option>
+            <option value="EUR">EUR — Euro (€)</option>
+          </select>
+        </label>
+        <label>
+          Método de pago *
+          <select formControlName="paymentMethod_payMetKey">
+            @for (m of paymentMethods(); track m.payMetKey) {
+              <option [value]="m.payMetKey">{{ m.typeMethod }}</option>
+            }
+          </select>
+        </label>
+        <label>
+          {{ originalAmountLabel(selectedBadge) }}
+          <input type="number" step="0.01" min="0.01" formControlName="originalAmount" />
+        </label>
+        <label>
+          {{ exchangeRateLabel(selectedBadge) }}
+          <input type="number" step="0.0001" min="0.0001" formControlName="bolivarExchange" />
+        </label>
+        @if (isConvertedAmountTooLow) {
+          <div class="modal-error" role="alert" style="grid-column: 1 / -1">
+            El monto convertido a USD ({{ convertedUsdPreview | currency: 'USD' : 'symbol' : '1.2-2' }}) debe ser al menos $0.01.
+          </div>
+        } @else if (convertedUsdPreview !== null) {
+          <div class="preview-banner">
+            Monto contable a registrar: <strong>{{ convertedUsdPreview | currency: 'USD' : 'symbol' : '1.2-2' }} USD</strong>
+          </div>
+        }
+        <label>
+          Fecha *
+          <input type="date" formControlName="paymentDate" />
+        </label>
+        <label>
+          Emisor *
+          <input type="text" formControlName="transmitter" />
+        </label>
+        <label>
+          Receptor *
+          <input type="text" formControlName="receptor" />
+        </label>
+        <label>
+          Modo de imputación
+          <select [ngModel]="allocationMode()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="allocationMode.set($event)">
+            <option value="FIFO">Automático FIFO (más antiguos primero)</option>
+            <option value="MANUAL">Manual (elegir cargos)</option>
+          </select>
+        </label>
+
+        @if (allocationMode() === 'MANUAL') {
+          <div class="manual-allocations">
+            <div class="alloc-head">
+              <h3>Distribuir monto entre cargos abiertos</h3>
+              <span>
+                Imputado: <strong>{{ manualAllocatedTotal() | currency: 'USD' }}</strong> ·
+                A favor: <strong>{{ manualCreditSurplus | currency: 'USD' }}</strong>
+              </span>
+            </div>
+            @for (ch of openCharges(); track ch.chargeKey) {
+              <div class="alloc-row">
+                <span>#{{ ch.chargeKey }} {{ ch.description }} (pendiente: {{ ch.balanceRemaining | currency: 'USD' }})</span>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  [max]="ch.balanceRemaining"
+                  [value]="manualAllocations()[ch.chargeKey] || ''"
+                  placeholder="0.00"
+                  (input)="setManualAllocation(ch.chargeKey, $any($event.target).value)"
+                />
+              </div>
+            } @empty {
+              <p class="muted">No hay cargos abiertos. El monto quedará como saldo a favor.</p>
+            }
+          </div>
+        }
+
+        <div class="form-actions">
+          <button type="button" class="btn-secondary" (click)="closePanel()">Cancelar</button>
+          <button type="submit" class="btn-primary" [disabled]="isSubmitting() || isConvertedAmountTooLow">
+            {{ isSubmitting() ? 'Guardando...' : (editingPayment() ? 'Guardar cambios' : 'Registrar pago') }}
+          </button>
+        </div>
+      </form>
+    </app-finance-modal>
+  }
+</article>

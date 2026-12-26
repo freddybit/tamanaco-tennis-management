@@ -1,0 +1,123 @@
+<article class="products-page">
+  <app-finances-nav />
+
+  <header class="page-header">
+    <div>
+      <h1>Catálogo de Productos y Servicios</h1>
+      <p class="subtitle">Reutiliza conceptos base y ajusta el monto final al emitir cada cargo según club o marca.</p>
+    </div>
+    @if (authService.hasPermission('payments:create')) {
+      <button type="button" class="btn-primary" (click)="openCreateModal()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+        <span>Nuevo producto</span>
+      </button>
+    }
+  </header>
+
+  @if (actionMessage()) {
+    <section class="success-banner" role="status">{{ actionMessage() }}</section>
+  }
+  @if (errorMessage()) {
+    <section class="error-banner" role="alert">
+      <span>{{ errorMessage() }}</span>
+      <button type="button" class="btn-retry" (click)="loadProducts()">Reintentar</button>
+    </section>
+  }
+
+  <section class="toolbar">
+    <div class="search-box">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" />
+      </svg>
+      <input
+        type="text"
+        placeholder="Buscar producto u observación..."
+        [value]="search()"
+        (input)="onSearch($event)"
+        aria-label="Buscar productos en el catálogo"
+      />
+    </div>
+    <span class="count-pill">{{ filteredProducts().length }} productos</span>
+  </section>
+
+  @if (isLoading()) {
+    <section class="state-card">Cargando productos...</section>
+  } @else {
+    <section class="table-card">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Descripción</th>
+            <th>Precio Base (USD)</th>
+            <th>Observación</th>
+            <th>Fecha Ref.</th>
+            @if (authService.hasPermission('payments:update') || authService.hasPermission('payments:delete')) {
+              <th>Acciones</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (product of filteredProducts(); track product.productKey) {
+            <tr>
+              <td><strong>{{ product.productDescription }}</strong></td>
+              <td>
+                <span class="price-pill">{{ product.productPrice | currency: 'USD' : 'symbol' : '1.2-2' }}</span>
+              </td>
+              <td class="obs-cell">{{ product.productObservation || '—' }}</td>
+              <td>{{ product.productDate | date: 'dd/MM/yyyy' }}</td>
+              @if (authService.hasPermission('payments:update') || authService.hasPermission('payments:delete')) {
+                <td class="actions">
+                  @if (authService.hasPermission('payments:update')) {
+                    <button type="button" class="btn-edit" (click)="openEditModal(product)">
+                      Editar
+                    </button>
+                  }
+                  @if (authService.hasPermission('payments:delete')) {
+                    <button
+                      type="button"
+                      class="btn-danger"
+                      [disabled]="isDeletingKey() === product.productKey"
+                      (click)="onDelete(product)"
+                    >
+                      {{ isDeletingKey() === product.productKey ? 'Eliminando...' : 'Eliminar' }}
+                    </button>
+                  }
+                </td>
+              }
+            </tr>
+          } @empty {
+            <tr>
+              <td
+                [attr.colspan]="(authService.hasPermission('payments:update') || authService.hasPermission('payments:delete')) ? 5 : 4"
+                class="empty"
+              >
+                No hay productos registrados en el catálogo.
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+  }
+
+  <app-finance-modal
+    [open]="isModalOpen()"
+    [title]="editingProduct() ? 'Editar producto' : 'Nuevo producto'"
+    [subtitle]="editingProduct() ? 'Actualiza el precio base de referencia sin afectar cargos históricos.' : 'Agrega un concepto reutilizable para emitir cargos más rápido.'"
+    size="md"
+    (closed)="closeModal()"
+  >
+    @if (modalError()) {
+      <div class="modal-error" role="alert">{{ modalError() }}</div>
+    }
+    <app-product-create-form
+      [initialProduct]="editingProduct()"
+      [isSubmitting]="isSavingProduct()"
+      [showCancel]="true"
+      (submitProduct)="onSaveProduct($event)"
+      (cancelled)="closeModal()"
+    />
+  </app-finance-modal>
+</article>

@@ -1,0 +1,101 @@
+:host { display: block; width: 100%; min-width: 0; max-width: 100%; }
+
+.table-container {
+  min-width: 0;
+  max-width: 100%;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  box-shadow: 0 2px 8px rgba(4, 17, 98, 0.04);
+  overflow: hidden;
+}
+
+.table-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.search-box { position: relative; display: flex; align-items: center; flex: 1 1 220px; min-width: 0; width: 100%; max-width: 420px; }
+.search-box svg { position: absolute; left: 0.8rem; color: #64748b; pointer-events: none; }
+
+.search-input {
+  width: 100%;
+  padding: 0.56rem 0.85rem 0.56rem 2.3rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  font-size: 0.89rem;
+  font-family: inherit;
+}
+
+.search-input:focus { outline: none; border-color: var(--btn-color, #1c47c6); box-shadow: 0 0 0 3px rgba(28, 71, 198, 0.12); }
+.results-count { font-size: 0.84rem; color: #64748b; }
+.table-scroll { width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.data-table { width: 100%; border-collapse: collapse; font-size: 0.89rem; text-align: left; }
+.data-table caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+.data-table th, .data-table td { padding: 0.82rem 1rem; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+.data-table th { background: #f8fafc; font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; color: #334155; white-space: nowrap; }
+.data-table th.sortable { cursor: pointer; user-select: none; }
+.clickable-row { cursor: pointer; transition: background-color 140ms ease; }
+.clickable-row:hover { background-color: #f7f7ff; }
+
+.player-cell { display: flex; align-items: center; gap: 0.65rem; color: #0f172a; }
+.mini-photo, .mini-avatar { width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0; object-fit: cover; }
+.mini-avatar {
+  background: linear-gradient(135deg, var(--deep-color, #041162), var(--btn-color, #1c47c6));
+  color: #ffffff;
+  font-size: 0.76rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.chips-cell { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.chip { padding: 0.2rem 0.6rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 600; }
+.chip-blue { background: #eef2ff; color: var(--deep-color, #041162); }
+.chip-slate { background: #f1f5f9; color: #334155; }
+.muted { color: #94a3b8; font-size: 0.82rem; }
+
+.actions-cell { display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap; }
+.btn-action {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 120ms ease, background-color 150ms ease;
+}
+.btn-action svg { fill: currentColor; }
+.btn-action:active { transform: scale(0.94); }
+.btn-view { background: #f7f7ff; border-color: #c7d2fe; color: var(--deep-color, #041162); }
+.btn-view:hover { background: #e0e7ff; }
+.btn-edit { background: #eef2ff; border-color: #bfdbfe; color: var(--btn-color, #1c47c6); }
+.btn-edit:hover { background: #dbeafe; }
+.btn-del { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+.btn-del:hover { background: #fee2e2; }
+
+.empty-message { text-align: center !important; padding: 2.25rem !important; color: #64748b; }
+
+.pagination-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.85rem 1.25rem;
+  background: #f8fafc;
+  font-size: 0.84rem;
+  color: #475569;
+}
+
+.pagination-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.select-size, .btn-page { padding: 0.35rem 0.65rem; border: 1px solid #cbd5e1; border-radius: 7px; background: #ffffff; font-size: 0.81rem; cursor: pointer; }
+.btn-page:disabled { opacity: 0.45; cursor: not-allowed; }

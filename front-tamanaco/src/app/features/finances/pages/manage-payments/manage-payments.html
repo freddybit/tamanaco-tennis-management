@@ -1,0 +1,194 @@
+<article class="payments-page">
+  <app-finances-nav />
+
+  <header class="page-header">
+    <div>
+      <h1>Historial Global de Pagos</h1>
+      <p class="subtitle">Consulta y filtra pagos con su monto recibido en divisa original, tasa aplicada y monto contable en USD.</p>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="btn-secondary" [disabled]="isExporting()" (click)="exportFile('csv')">
+        {{ isExporting() ? 'Exportando...' : 'Exportar CSV' }}
+      </button>
+      <button type="button" class="btn-secondary" [disabled]="isExporting()" (click)="exportFile('xlsx')">
+        {{ isExporting() ? 'Exportando...' : 'Exportar Excel' }}
+      </button>
+      @if (authService.hasPermission('payments:create')) {
+        <button type="button" class="btn-primary" (click)="openCreateModal()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          <span>Registrar pago</span>
+        </button>
+      }
+    </div>
+  </header>
+
+  @if (successMessage()) {
+    <section class="success-banner" role="status">{{ successMessage() }}</section>
+  }
+  @if (errorMessage()) {
+    <section class="error-banner" role="alert">{{ errorMessage() }}</section>
+  }
+
+  <section class="filters-card">
+    <form [formGroup]="filterForm" (ngSubmit)="applyFilters()" class="filters-form">
+      <select formControlName="accountKey" aria-label="Filtrar por jugador">
+        <option value="">Todos los jugadores</option>
+        @for (acc of accounts(); track acc.accountKey) {
+          <option [value]="acc.accountKey">#{{ acc.accountNumber }} — {{ acc.player.fullName }}</option>
+        }
+      </select>
+      <select formControlName="paymentMethodKey" aria-label="Filtrar por método">
+        <option value="">Todos los métodos</option>
+        @for (m of paymentMethods(); track m.payMetKey) {
+          <option [value]="m.payMetKey">{{ m.typeMethod }}</option>
+        }
+      </select>
+      <select formControlName="badge" aria-label="Filtrar por divisa">
+        <option value="">Todas las divisas</option>
+        <option value="USD">USD</option>
+        <option value="VES">VES</option>
+        <option value="EUR">EUR</option>
+      </select>
+      <input type="date" formControlName="fromDate" aria-label="Desde fecha" />
+      <input type="date" formControlName="toDate" aria-label="Hasta fecha" />
+      <button type="submit" class="btn-secondary">Filtrar</button>
+      <button type="button" class="btn-secondary" (click)="resetFilters()">Limpiar</button>
+    </form>
+  </section>
+
+  @if (isLoading()) {
+    <section class="state-card">Cargando pagos...</section>
+  } @else {
+    <section class="table-card">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Jugador</th>
+            <th>Monto Recibido</th>
+            <th>Divisa</th>
+            <th>Tasa</th>
+            <th>Monto Contable (USD)</th>
+            <th>Método</th>
+            <th>Imputado / A favor</th>
+            <th>Emisor → Receptor</th>
+            @if (authService.hasPermission('payments:delete')) {
+              <th>Acciones</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (p of payments(); track p.paymentKey) {
+            <tr>
+              <td>{{ p.paymentDate | date: 'dd/MM/yyyy' }}</td>
+              <td>
+                <a [routerLink]="['/backoffice/finances/accounts', p.account_accountKey]" class="player-link">
+                  {{ p.player?.fullName || ('Cuenta #' + p.account_accountKey) }}
+                </a>
+              </td>
+              <td class="money">{{ formatOriginalCurrency(p.originalAmount, p.badge) }}</td>
+              <td><span class="badge-pill">{{ p.badge }}</span></td>
+              <td>{{ formatExchangeRate(p.bolivarExchange, p.badge) }}</td>
+              <td class="money">{{ p.paymentAmount | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
+              <td>{{ p.paymentMethodName || '—' }}</td>
+              <td>
+                {{ p.allocatedAmount | currency: 'USD' : 'symbol' : '1.2-2' }}
+                @if (p.unallocatedAmount > 0) {
+                  <span class="credit-note">(+{{ p.unallocatedAmount | currency: 'USD' : 'symbol' : '1.2-2' }} a favor)</span>
+                }
+              </td>
+              <td>{{ p.transmitter }} → {{ p.receptor }}</td>
+              @if (authService.hasPermission('payments:delete')) {
+                <td>
+                  <button type="button" class="btn-danger" (click)="onDeletePayment(p)">Eliminar</button>
+                </td>
+              }
+            </tr>
+          } @empty {
+            <tr>
+              <td [attr.colspan]="authService.hasPermission('payments:delete') ? 10 : 9" class="empty">
+                No se encontraron pagos registrados.
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+  }
+
+  <app-finance-modal
+    [open]="showCreateModal() && authService.hasPermission('payments:create')"
+    title="Registrar nuevo pago"
+    subtitle="Se imputará automáticamente en orden FIFO a los cargos más antiguos de la cuenta."
+    size="lg"
+    (closed)="closeCreateModal()"
+  >
+    @if (modalError()) { <div class="modal-error" role="alert">{{ modalError() }}</div> }
+    <form [formGroup]="paymentForm" (ngSubmit)="submitPayment()" class="quick-form">
+      <label class="span-2">
+        Cuenta / Jugador *
+        <select formControlName="account_accountKey">
+          <option [value]="0">Selecciona una cuenta...</option>
+          @for (acc of accounts(); track acc.accountKey) {
+            <option [value]="acc.accountKey">
+              #{{ acc.accountNumber }} — {{ acc.player.fullName }} ({{ acc.balance | currency: 'USD' }})
+            </option>
+          }
+        </select>
+      </label>
+      <label>
+        Divisa recibida *
+        <select formControlName="badge" (change)="onBadgeChange()">
+          <option value="USD">USD — Dólar estadounidense</option>
+          <option value="VES">VES — Bolívar (Bs.)</option>
+          <option value="EUR">EUR — Euro (€)</option>
+        </select>
+      </label>
+      <label>
+        Método de pago *
+        <select formControlName="paymentMethod_payMetKey">
+          @for (m of paymentMethods(); track m.payMetKey) {
+            <option [value]="m.payMetKey">{{ m.typeMethod }}</option>
+          }
+        </select>
+      </label>
+      <label>
+        {{ originalAmountLabel(selectedBadge) }}
+        <input type="number" step="0.01" min="0.01" formControlName="originalAmount" />
+      </label>
+      <label>
+        {{ exchangeRateLabel(selectedBadge) }}
+        <input type="number" step="0.0001" min="0.0001" formControlName="bolivarExchange" />
+      </label>
+      @if (isConvertedAmountTooLow) {
+        <div class="modal-error span-2" role="alert">
+          El monto convertido a USD ({{ convertedUsdPreview | currency: 'USD' : 'symbol' : '1.2-2' }}) debe ser al menos $0.01.
+        </div>
+      } @else if (convertedUsdPreview !== null) {
+        <div class="preview-banner">
+          Monto contable a registrar: <strong>{{ convertedUsdPreview | currency: 'USD' : 'symbol' : '1.2-2' }} USD</strong>
+        </div>
+      }
+      <label>
+        Fecha *
+        <input type="date" formControlName="paymentDate" />
+      </label>
+      <label>
+        Emisor *
+        <input type="text" formControlName="transmitter" placeholder="Nombre o titular" />
+      </label>
+      <label>
+        Receptor *
+        <input type="text" formControlName="receptor" />
+      </label>
+      <div class="form-actions">
+        <button type="button" class="btn-secondary" (click)="closeCreateModal()">Cancelar</button>
+        <button type="submit" class="btn-primary" [disabled]="isSubmitting() || isConvertedAmountTooLow">
+          {{ isSubmitting() ? 'Guardando...' : 'Guardar pago' }}
+        </button>
+      </div>
+    </form>
+  </app-finance-modal>
+</article>
