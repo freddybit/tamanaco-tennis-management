@@ -1,0 +1,97 @@
+<app-finance-modal
+  [open]="open()"
+  title="Partido y Resultado"
+  [subtitle]="match() ? (match()!.slots[0].label + ' vs ' + match()!.slots[1].label) : ''"
+  size="md"
+  (closed)="closed.emit()"
+>
+  @if (errorMessage()) {
+    <div class="alert-error" role="alert">{{ errorMessage() }}</div>
+  }
+
+  @if (allowManualSlots() && match()) {
+    <section class="manual-slots">
+      <h4>Asignación manual de participantes</h4>
+      <div class="row-2">
+        <label class="field">
+          <span>Slot 1</span>
+          <select [ngModel]="slot1ParKey()" (ngModelChange)="slot1ParKey.set($event ? +$event : null)">
+            <option [ngValue]="null">Por definir</option>
+            @for (p of participations(); track p.partKey) {
+              <option [value]="p.partKey">{{ p.label }}</option>
+            }
+          </select>
+        </label>
+        <label class="field">
+          <span>Slot 2</span>
+          <select [ngModel]="slot2ParKey()" (ngModelChange)="slot2ParKey.set($event ? +$event : null)">
+            <option [ngValue]="null">Por definir / BYE</option>
+            @for (p of participations(); track p.partKey) {
+              <option [value]="p.partKey">{{ p.label }}</option>
+            }
+          </select>
+        </label>
+      </div>
+      <button type="button" class="btn-secondary" [disabled]="isSubmitting()" (click)="saveSlots()">
+        Guardar participantes
+      </button>
+    </section>
+  }
+
+  <section class="result-form">
+    <div class="row-2">
+      <label class="field">
+        <span>Tipo de cierre</span>
+        <select [ngModel]="resultStatus()" (ngModelChange)="resultStatus.set($event)">
+          <option value="COMPLETED">Finalizado por sets</option>
+          <option value="WALKOVER">Walkover (WO)</option>
+          <option value="RETIRED">Retiro</option>
+        </select>
+      </label>
+
+      @if (resultStatus() !== 'COMPLETED') {
+        <label class="field">
+          <span>Ganador</span>
+          <select [ngModel]="winnerSlot()" (ngModelChange)="winnerSlot.set(+$event === 2 ? 2 : 1)">
+            <option [value]="1">{{ match()?.slots?.[0]?.label || 'Slot 1' }}</option>
+            <option [value]="2">{{ match()?.slots?.[1]?.label || 'Slot 2' }}</option>
+          </select>
+        </label>
+      }
+    </div>
+
+    @if (resultStatus() !== 'WALKOVER') {
+      <div class="sets-box">
+        <div class="sets-head">
+          <h4>Sets</h4>
+          <button type="button" class="btn-link" (click)="addSet()">+ Agregar set</button>
+        </div>
+        @for (s of sets(); track s.setNumber; let i = $index) {
+          <div class="set-row">
+            <span class="set-lbl">Set {{ s.setNumber }}</span>
+            <input type="number" min="0" [(ngModel)]="s.gamesPlayerOne" aria-label="Games jugador 1" />
+            <span>-</span>
+            <input type="number" min="0" [(ngModel)]="s.gamesPlayerTwo" aria-label="Games jugador 2" />
+            <label class="chk">
+              <input type="checkbox" [(ngModel)]="s.tieBreak" /> TB
+            </label>
+            @if (s.tieBreak) {
+              <input class="tb-inp" type="number" min="0" [(ngModel)]="s.tiePlayerOne" placeholder="T1" />
+              <input class="tb-inp" type="number" min="0" [(ngModel)]="s.tiePlayerTwo" placeholder="T2" />
+            }
+            @if (sets().length > 1) {
+              <button type="button" class="btn-del" (click)="removeSet(i)">✕</button>
+            }
+          </div>
+        }
+      </div>
+    }
+
+    <footer class="actions">
+      <button type="button" class="btn-ghost" (click)="closed.emit()">Cancelar</button>
+      <button type="button" class="btn-primary" [disabled]="isSubmitting()" (click)="saveResult()">
+        {{ isSubmitting() ? 'Guardando...' : 'Guardar resultado' }}
+      </button>
+    </footer>
+  </section>
+</app-finance-modal>

@@ -1,0 +1,202 @@
+<section class="pipeline-wrap">
+  <header class="pipeline-bar">
+    <div>
+      <h2>Mapa de Fases (Pipeline DAG)</h2>
+      <p>Conecta cualquier secuencia de fases y elige modo <b>Automático</b>, <b>Semi-manual</b> o <b>Manual</b> en cada una.</p>
+    </div>
+    <div class="bar-actions">
+      <button type="button" class="btn-primary" (click)="templateModalOpen.set(true)">Aplicar plantilla</button>
+      <button type="button" class="btn-secondary" (click)="stageModalOpen.set(true)">+ Nueva fase</button>
+      @if (rootStages().length >= 2) {
+        <button type="button" class="btn-secondary" (click)="linkModalOpen.set(true)">+ Conectar fases</button>
+      }
+    </div>
+  </header>
+
+  @if (errorMessage()) {
+    <div class="alert-error" role="alert">{{ errorMessage() }}</div>
+  }
+
+  @if (levelColumns().length === 0) {
+    <div class="empty-card">
+      Aún no has definido fases. Aplica una plantilla rápida o crea tu primera fase manualmente.
+    </div>
+  } @else {
+    <div class="dag-scroll">
+      <div class="dag-columns">
+        @for (col of levelColumns(); track col.level) {
+          <div class="dag-col">
+            <span class="level-badge">Nivel {{ col.level + 1 }}</span>
+            @for (stage of col.stages; track stage.tournamentStageKey) {
+              <article class="stage-node">
+                <header class="node-head">
+                  <div>
+                    <h3>{{ stage.stageName }}</h3>
+                    <span class="fmt-pill">{{ formatLabels[stage.format] }}</span>
+                  </div>
+                  <span class="status-pill st-{{ stage.status }}">{{ statusLabels[stage.status] }}</span>
+                </header>
+
+                <div class="node-meta">
+                  <span><b>{{ stage.participants.length }}</b> inscritos</span>
+                  <select
+                    [ngModel]="stage.controlMode"
+                    (ngModelChange)="changeMode(stage, $event)"
+                    aria-label="Modo de control de fase"
+                  >
+                    <option value="AUTO">{{ modeLabels.AUTO }}</option>
+                    <option value="SEMI_MANUAL">{{ modeLabels.SEMI_MANUAL }}</option>
+                    <option value="MANUAL">{{ modeLabels.MANUAL }}</option>
+                  </select>
+                </div>
+
+                <div class="node-actions">
+                  @if (stage.controlMode !== 'MANUAL' && stage.format !== 'CUSTOM') {
+                    <button type="button" class="btn-mini primary" [disabled]="busy()" (click)="generate(stage)">
+                      Generar
+                    </button>
+                  }
+                  @if (stage.status === 'DRAFT') {
+                    <button type="button" class="btn-mini" (click)="confirm(stage)">Confirmar</button>
+                  }
+                  <button type="button" class="btn-mini" (click)="directEntryStage.set(stage)">+ Pase directo</button>
+                  <button type="button" class="btn-mini" (click)="openStageTab.emit(stage)">Ver vista</button>
+                  <button type="button" class="btn-mini danger" (click)="deleteStage(stage)">Eliminar</button>
+                </div>
+              </article>
+            }
+          </div>
+        }
+      </div>
+    </div>
+
+    @if (graph().links.length > 0) {
+      <div class="links-strip">
+        <strong>Conexiones activas:</strong>
+        @for (link of graph().links; track link.stageLinkKey) {
+          <span class="link-chip">
+            {{ stageNameById(link.sourceStageKey) }} → {{ stageNameById(link.targetStageKey) }}
+            <button type="button" (click)="deleteLink(link.stageLinkKey)" title="Eliminar enlace">✕</button>
+          </span>
+        }
+      </div>
+    }
+  }
+
+  <app-finance-modal [open]="templateModalOpen()" title="Aplicar plantilla de torneo" size="md" (closed)="templateModalOpen.set(false)">
+    <div class="modal-form">
+      <div class="tpl-grid">
+        @for (tpl of templates; track tpl.id) {
+          <button
+            type="button"
+            class="tpl-card"
+            [class.active]="selectedTemplate() === tpl.id"
+            (click)="selectedTemplate.set(tpl.id)"
+          >
+            <strong>{{ tpl.label }}</strong>
+            <span>{{ tpl.description }}</span>
+          </button>
+        }
+      </div>
+      <div class="row-3">
+        <label><span>Modo inicial</span>
+          <select [ngModel]="templateMode()" (ngModelChange)="templateMode.set($event)">
+            <option value="AUTO">Automático</option>
+            <option value="SEMI_MANUAL">Semi-manual</option>
+            <option value="MANUAL">Manual</option>
+          </select>
+        </label>
+        <label><span>Nro. de grupos</span><input type="number" min="1" [ngModel]="groupCount()" (ngModelChange)="groupCount.set(+$event)" /></label>
+        <label><span>Clasifican / grupo</span><input type="number" min="1" [ngModel]="advanceCount()" (ngModelChange)="advanceCount.set(+$event)" /></label>
+      </div>
+      <div class="row-2">
+        <label><span>Mejores 2dos / 3ros</span><input type="number" min="0" [ngModel]="bestRunnersUpCount()" (ngModelChange)="bestRunnersUpCount.set(+$event)" /></label>
+        <label class="chk"><input type="checkbox" [ngModel]="hasThirdPlaceMatch()" (ngModelChange)="hasThirdPlaceMatch.set($event)" /> Incluir 3er puesto</label>
+      </div>
+      <footer class="actions">
+        <button type="button" class="btn-secondary" (click)="templateModalOpen.set(false)">Cancelar</button>
+        <button type="button" class="btn-primary" [disabled]="busy()" (click)="applyTemplate()">Aplicar plantilla</button>
+      </footer>
+    </div>
+  </app-finance-modal>
+
+  <app-finance-modal [open]="stageModalOpen()" title="Nueva fase personalizada" size="sm" (closed)="stageModalOpen.set(false)">
+    <div class="modal-form">
+      <label><span>Nombre</span><input type="text" [ngModel]="newStageName()" (ngModelChange)="newStageName.set($event)" placeholder="Ej. Qualy / Consolación / Cuadro Final" /></label>
+      <label><span>Formato</span>
+        <select [ngModel]="newStageFormat()" (ngModelChange)="newStageFormat.set($event)">
+          <option value="ROUND_ROBIN">Grupos (Round-Robin)</option>
+          <option value="SINGLE_ELIMINATION">Eliminación Directa</option>
+          <option value="DOUBLE_ELIMINATION">Doble Eliminación / Consolación</option>
+          <option value="SWISS">Sistema Suizo</option>
+          <option value="CUSTOM">Personalizado / Libre</option>
+        </select>
+      </label>
+      <label><span>Modo de control</span>
+        <select [ngModel]="newStageMode()" (ngModelChange)="newStageMode.set($event)">
+          <option value="AUTO">Automático</option>
+          <option value="SEMI_MANUAL">Semi-manual</option>
+          <option value="MANUAL">Manual</option>
+        </select>
+      </label>
+      <footer class="actions">
+        <button type="button" class="btn-secondary" (click)="stageModalOpen.set(false)">Cancelar</button>
+        <button type="button" class="btn-primary" [disabled]="busy() || !newStageName().trim()" (click)="createStage()">Crear fase</button>
+      </footer>
+    </div>
+  </app-finance-modal>
+
+  <app-finance-modal [open]="linkModalOpen()" title="Conectar fases (DAG)" size="sm" (closed)="linkModalOpen.set(false)">
+    <div class="modal-form">
+      <label><span>Fase origen</span>
+        <select [ngModel]="linkSourceKey()" (ngModelChange)="linkSourceKey.set($event ? +$event : null)">
+          <option [ngValue]="null">Selecciona...</option>
+          @for (s of rootStages(); track s.tournamentStageKey) { <option [value]="s.tournamentStageKey">{{ s.stageName }}</option> }
+        </select>
+      </label>
+      <label><span>Fase destino</span>
+        <select [ngModel]="linkTargetKey()" (ngModelChange)="linkTargetKey.set($event ? +$event : null)">
+          <option [ngValue]="null">Selecciona...</option>
+          @for (s of rootStages(); track s.tournamentStageKey) { <option [value]="s.tournamentStageKey">{{ s.stageName }}</option> }
+        </select>
+      </label>
+      <label><span>Tipo de transición</span>
+        <select [ngModel]="linkType()" (ngModelChange)="linkType.set($event)">
+          <option value="QUALIFIERS">Clasificados</option>
+          <option value="BEST_RUNNERS_UP">Mejores 2dos / 3ros</option>
+          <option value="LOSERS">Consolación / Perdedores</option>
+          <option value="MANUAL">Manual</option>
+        </select>
+      </label>
+      <footer class="actions">
+        <button type="button" class="btn-secondary" (click)="linkModalOpen.set(false)">Cancelar</button>
+        <button type="button" class="btn-primary" [disabled]="busy() || !linkSourceKey() || !linkTargetKey()" (click)="createLink()">Conectar</button>
+      </footer>
+    </div>
+  </app-finance-modal>
+
+  <app-finance-modal [open]="directEntryStage() !== null" title="Asignar / Pase directo a fase" [subtitle]="directEntryStage()?.stageName || ''" size="sm" (closed)="directEntryStage.set(null)">
+    <div class="modal-form">
+      <label><span>Participante</span>
+        <select [ngModel]="directParKey()" (ngModelChange)="directParKey.set($event ? +$event : null)">
+          <option [ngValue]="null">Selecciona...</option>
+          @for (p of participations(); track p.partKey) { <option [value]="p.partKey">{{ p.label }}</option> }
+        </select>
+      </label>
+      <div class="row-2">
+        <label><span>Tipo de entrada</span>
+          <select [ngModel]="directEntryType()" (ngModelChange)="directEntryType.set($event)">
+            <option value="RANKING_BYE">Pase por ranking</option>
+            <option value="WILDCARD">Wildcard</option>
+            <option value="MANUAL">Manual</option>
+          </select>
+        </label>
+        <label><span>Seed (opcional)</span><input type="number" min="1" [ngModel]="directSeed()" (ngModelChange)="directSeed.set($event ? +$event : null)" /></label>
+      </div>
+      <footer class="actions">
+        <button type="button" class="btn-secondary" (click)="directEntryStage.set(null)">Cancelar</button>
+        <button type="button" class="btn-primary" [disabled]="busy() || !directParKey()" (click)="assignDirectParticipant()">Asignar</button>
+      </footer>
+    </div>
+  </app-finance-modal>
+</section>

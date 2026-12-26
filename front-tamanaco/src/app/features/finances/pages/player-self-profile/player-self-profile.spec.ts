@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { FinancesService } from '../../services/finances.service';
 import { AuthService } from '../../../auth/services/auth.service';
+import { TournamentsService } from '../../../tournaments/services/tournaments.service';
 import { PlayerSelfProfile } from './player-self-profile';
 
 describe('PlayerSelfProfile (SPEC-018)', () => {
@@ -92,10 +93,33 @@ describe('PlayerSelfProfile (SPEC-018)', () => {
       logout: logoutSpy,
     };
 
+    const mockTournamentsService = {
+      getMyTournaments: vi.fn().mockReturnValue(
+        of([
+          {
+            tourKey: 10,
+            tourName: 'Copa Tamanaco',
+            tourDescription: null,
+            status: 'IN_PROGRESS',
+            modality: 'SINGLES',
+            startDate: null,
+            endDate: null,
+            categoryName: '1ra',
+            myParticipationKey: 5,
+            myLabel: 'Carlos Mendoza',
+            stages: [],
+            links: [],
+            standings: [],
+          },
+        ]),
+      ),
+    };
+
     await TestBed.configureTestingModule({
       imports: [PlayerSelfProfile],
       providers: [
         { provide: FinancesService, useValue: mockFinancesService },
+        { provide: TournamentsService, useValue: mockTournamentsService },
         { provide: AuthService, useValue: mockAuthService },
       ],
     }).compileComponents();
@@ -122,5 +146,13 @@ describe('PlayerSelfProfile (SPEC-018)', () => {
     const btn = (fixture.nativeElement as HTMLElement).querySelector('.btn-logout') as HTMLButtonElement;
     btn.click();
     expect(logoutSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('loads and displays Mis Torneos in read-only tab', () => {
+    component.openTournamentsTab();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Copa Tamanaco');
+    expect(el.textContent).not.toContain('Guardar resultado');
   });
 });

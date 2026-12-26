@@ -1,0 +1,162 @@
+<article class="workspace-page">
+  <div class="topbar">
+    <a routerLink="/backoffice/tournaments" class="back-link">← Volver a Torneos</a>
+  </div>
+
+  @if (errorMessage()) {
+    <section class="alert-error" role="alert">
+      <span>{{ errorMessage() }}</span>
+      <button type="button" class="btn-retry" (click)="reloadAll()">Reintentar</button>
+    </section>
+  }
+
+  @if (warningsBanner().length > 0) {
+    <section class="alert-warning" role="status">
+      <strong>Inscripción completada con alerta financiera:</strong>
+      @for (w of warningsBanner(); track w.playerKey) { <span>{{ w.message }}</span> }
+      <button type="button" class="btn-dismiss" (click)="warningsBanner.set([])">✕</button>
+    </section>
+  }
+
+  @if (isLoading()) {
+    <section class="state-card">Cargando workspace del torneo...</section>
+  } @else if (tournament(); as tour) {
+    <header class="hero">
+      <div class="hero-left">
+        <p class="eyebrow">{{ modalityLabels[tour.modality] }} · {{ tour.tennisCategory?.categoryName || 'Categoría' }}</p>
+        <h1>{{ tour.tourName }}</h1>
+        <p class="hero-sub">
+          {{ tour.tourDescription || 'Sin descripción registrada.' }}
+          @if (tour.startDate) { · {{ tour.startDate | date: 'dd/MM/yyyy' }} }
+          @if (tour.endDate) { — {{ tour.endDate | date: 'dd/MM/yyyy' }} }
+        </p>
+      </div>
+      <div class="hero-badges">
+        <span class="status-badge">{{ statusLabels[tour.status] || tour.status }}</span>
+        <span class="fee-badge">Cuota: {{ tour.defaultFee | currency: 'USD' : 'symbol' : '1.2-2' }}</span>
+        <span class="fee-badge">{{ tour.participations.length }} inscritos</span>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button type="button" [class.active]="activeTab() === 'inscriptions'" (click)="activeTab.set('inscriptions')">
+        Inscripciones ({{ tour.participations.length }})
+      </button>
+      <button type="button" [class.active]="activeTab() === 'pipeline'" (click)="activeTab.set('pipeline')">
+        Mapa de Fases ({{ graph().stages.length }})
+      </button>
+      <button type="button" [class.active]="activeTab() === 'groups'" (click)="activeTab.set('groups')">
+        Fase de Grupos
+      </button>
+      <button type="button" [class.active]="activeTab() === 'bracket'" (click)="activeTab.set('bracket')">
+        Árbol de Llaves (SVG)
+      </button>
+    </nav>
+
+    @if (activeTab() === 'inscriptions') {
+      <section class="card">
+        <header class="card-head">
+          <h2>Participantes inscritos</h2>
+          @if (authService.hasPermission('tournaments:create')) {
+            <button type="button" class="btn-primary" (click)="inscriptionModalOpen.set(true)">
+              + Inscribir {{ tour.modality === 'DOUBLES' ? 'pareja' : 'jugador' }}
+            </button>
+          }
+        </header>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>#</th><th>Participante</th><th>Estado financiero</th><th>Cuota</th><th>Cargos generados</th><th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (p of tour.participations; track p.partKey) {
+                <tr>
+                  <td>{{ p.partKey }}</td>
+                  <td><strong>{{ p.label }}</strong></td>
+                  <td>
+                    @for (pl of p.players; track pl.profileKey) {
+                      <span class="fin-pill" [class.moroso]="pl.delinquencyStatus === 'Moroso'">
+                        {{ pl.fullName }}: {{ pl.delinquencyStatus }}
+                      </span>
+                    }
+                  </td>
+                  <td class="money">{{ p.tournamentAmount | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
+                  <td>
+                    @for (ch of p.charges; track ch.chargeKey) {
+                      <span class="charge-chip">
+                        {{ ch.chargeAmount | currency: 'USD' : 'symbol' : '1.2-2' }} ({{ ch.chargeStatus }})
+                      </span>
+                    } @empty { <span class="muted">Sin cargo</span> }
+                  </td>
+                  <td>
+                    @if (authService.hasPermission('tournaments:delete')) {
+                      <button type="button" class="btn-del" (click)="removeParticipation(p.partKey)">Retirar</button>
+                    }
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td colspan="6" class="empty">Aún no hay inscritos en este torneo.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    } @else if (activeTab() === 'pipeline') {
+      <app-stage-pipeline-map
+        [tourKey]="tour.tourKey"
+        [graph]="graph()"
+        [participations]="tour.participations"
+        (changed)="reloadAll()"
+        (openStageTab)="onOpenStageTab($event)"
+      />
+    } @else if (activeTab() === 'groups') {
+      <app-groups-board
+        [tourKey]="tour.tourKey"
+        [graph]="graph()"
+        [initialStageKey]="selectedGroupStageKey()"
+        (changed)="reloadAll()"
+        (matchSelected)="activeMatch.set($event)"
+      />
+    } @else {
+      @if (bracketStages().length > 1) {
+        <div class="stage-picker">
+          @for (bs of bracketStages(); track bs.tournamentStageKey) {
+            <button
+              type="button"
+              class="chip"
+              [class.active]="activeBracketStage()?.tournamentStageKey === bs.tournamentStageKey"
+              (click)="selectedBracketStageKey.set(bs.tournamentStageKey)"
+            >
+              {{ bs.stageName }}
+            </button>
+          }
+        </div>
+      }
+      <app-bracket-tree-svg
+        [title]="activeBracketStage()?.stageName || 'Árbol de Llaves'"
+        [matches]="activeBracketStage()?.matches || []"
+        (matchSelected)="activeMatch.set($event)"
+      />
+    }
+
+    <app-inscription-modal
+      [open]="inscriptionModalOpen()"
+      [tournament]="tour"
+      [players]="players()"
+      (closed)="inscriptionModalOpen.set(false)"
+      (inscribed)="onInscribed($event)"
+    />
+
+    <app-match-result-modal
+      [open]="activeMatch() !== null"
+      [tourKey]="tour.tourKey"
+      [match]="activeMatch()"
+      [participations]="tour.participations"
+      [allowManualSlots]="canEditActiveMatch()"
+      (closed)="activeMatch.set(null)"
+      (saved)="reloadAll()"
+    />
+  }
+</article>

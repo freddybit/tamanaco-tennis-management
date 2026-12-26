@@ -2,9 +2,14 @@
   <header class="page-header">
     <div>
       <h1>Torneos</h1>
-      <p class="subtitle">Consulta las competencias y fechas registradas en la Liga de Tenis Tamanaco.</p>
+      <p class="subtitle">Construye competencias multi-fase, grupos, llaves SVG con byes e inscripciones automáticas.</p>
     </div>
-    <span class="count-pill">{{ filteredTournaments().length }} torneos</span>
+    <div class="header-actions">
+      <span class="count-pill">{{ filteredTournaments().length }} torneos</span>
+      @if (authService.hasPermission('tournaments:create')) {
+        <button type="button" class="btn-primary" (click)="openCreateModal()">+ Nuevo torneo</button>
+      }
+    </div>
   </header>
 
   <section class="toolbar">
@@ -19,6 +24,20 @@
         (input)="onSearch($event)"
         aria-label="Buscar torneos"
       />
+    </div>
+    <div class="filters">
+      <select [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event)" aria-label="Filtrar por estado">
+        <option value="">Todos los estados</option>
+        <option value="DRAFT">Borrador</option>
+        <option value="OPEN">Abierto</option>
+        <option value="IN_PROGRESS">En curso</option>
+        <option value="COMPLETED">Finalizado</option>
+      </select>
+      <select [ngModel]="modalityFilter()" (ngModelChange)="modalityFilter.set($event)" aria-label="Filtrar por modalidad">
+        <option value="">Todas las modalidades</option>
+        <option value="SINGLES">Singles</option>
+        <option value="DOUBLES">Dobles</option>
+      </select>
     </div>
   </section>
 
@@ -43,30 +62,79 @@
             </div>
             <div>
               <h2>{{ tour.tourName }}</h2>
-              @if (tour.tennisCategory?.categoryName; as cat) {
-                <span class="cat-pill">{{ cat }}</span>
-              }
+              <div class="pills">
+                <span class="cat-pill">{{ modalityLabels[tour.modality] || tour.modality }}</span>
+                <span class="st-pill">{{ statusLabels[tour.status] || tour.status }}</span>
+                @if (tour.tennisCategory?.categoryName; as cat) { <span class="cat-pill">{{ cat }}</span> }
+              </div>
             </div>
           </header>
 
           <p class="tour-desc">{{ tour.tourDescription || 'Sin descripción registrada.' }}</p>
 
+          <div class="tour-stats">
+            <span><b>{{ tour.participantsCount ?? 0 }}</b> inscritos</span>
+            <span><b>{{ tour.stagesCount ?? 0 }}</b> fases</span>
+            <span>Cuota: <b>{{ tour.defaultFee | currency: 'USD' : 'symbol' : '1.2-2' }}</b></span>
+          </div>
+
           <footer class="tour-meta">
-            <span>
-              <strong>Inicio:</strong>
-              {{ tour.startDate ? (tour.startDate | date: 'dd/MM/yyyy') : 'Por definir' }}
-            </span>
-            <span>
-              <strong>Cierre:</strong>
-              {{ tour.endDate ? (tour.endDate | date: 'dd/MM/yyyy') : 'Por definir' }}
-            </span>
+            <span>{{ tour.startDate ? (tour.startDate | date: 'dd/MM/yyyy') : 'Por definir' }}</span>
+            <div class="card-actions">
+              @if (authService.hasPermission('tournaments:update')) {
+                <button type="button" class="btn-edit" (click)="openEditModal(tour)">Editar</button>
+              }
+              <a [routerLink]="['/backoffice/tournaments', tour.tourKey]" class="btn-open">Abrir workspace →</a>
+            </div>
           </footer>
         </article>
       } @empty {
-        <section class="state-card empty-grid">
-          No se encontraron torneos disponibles.
-        </section>
+        <section class="state-card empty-grid">No se encontraron torneos disponibles.</section>
       }
     </section>
   }
+
+  <app-finance-modal
+    [open]="modalOpen()"
+    [title]="editingTourKey() ? 'Editar Torneo' : 'Nuevo Torneo'"
+    size="md"
+    (closed)="modalOpen.set(false)"
+  >
+    @if (modalError()) {
+      <div class="modal-error" role="alert">{{ modalError() }}</div>
+    }
+    <div class="form-grid">
+      <label class="span-2"><span>Nombre del torneo</span><input type="text" [ngModel]="formName()" (ngModelChange)="formName.set($event)" /></label>
+      <label><span>Modalidad</span>
+        <select [ngModel]="formModality()" (ngModelChange)="formModality.set($event)">
+          <option value="SINGLES">Singles</option>
+          <option value="DOUBLES">Dobles</option>
+        </select>
+      </label>
+      <label><span>Categoría</span>
+        <select [ngModel]="formCategoryKey()" (ngModelChange)="formCategoryKey.set($event ? +$event : null)">
+          <option [ngValue]="null">Selecciona...</option>
+          @for (c of categories(); track c.catKey) { <option [value]="c.catKey">{{ c.categoryName }}</option> }
+        </select>
+      </label>
+      <label><span>Cuota inscripción (USD)</span><input type="number" min="0" step="0.01" [ngModel]="formFee()" (ngModelChange)="formFee.set(+$event)" /></label>
+      <label><span>Estado</span>
+        <select [ngModel]="formStatus()" (ngModelChange)="formStatus.set($event)">
+          <option value="DRAFT">Borrador</option>
+          <option value="OPEN">Inscripciones abiertas</option>
+          <option value="IN_PROGRESS">En curso</option>
+          <option value="COMPLETED">Finalizado</option>
+        </select>
+      </label>
+      <label><span>Fecha inicio</span><input type="date" [ngModel]="formStart()" (ngModelChange)="formStart.set($event)" /></label>
+      <label><span>Fecha cierre</span><input type="date" [ngModel]="formEnd()" (ngModelChange)="formEnd.set($event)" /></label>
+      <label class="span-2"><span>Descripción</span><textarea rows="2" [ngModel]="formDesc()" (ngModelChange)="formDesc.set($event)"></textarea></label>
+      <footer class="span-2 modal-actions">
+        <button type="button" class="btn-edit" (click)="modalOpen.set(false)">Cancelar</button>
+        <button type="button" class="btn-primary" [disabled]="isSubmitting()" (click)="saveTournament()">
+          {{ isSubmitting() ? 'Guardando...' : 'Guardar torneo' }}
+        </button>
+      </footer>
+    </div>
+  </app-finance-modal>
 </article>

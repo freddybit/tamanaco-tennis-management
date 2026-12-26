@@ -1,0 +1,33 @@
+:host { display: block; width: 100%; min-width: 0; max-width: 100%; }
+.workspace-page { display: flex; flex-direction: column; gap: 1.1rem; min-width: 0; max-width: 100%; padding: 0.25rem 0.5rem 2rem; }
+.back-link { color: var(--btn-color, #1c47c6); font-weight: 600; font-size: 0.88rem; text-decoration: none; }
+.hero { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; padding: 1.4rem 1.6rem; border-radius: 16px; background: linear-gradient(135deg, var(--deep-color, #041162) 0%, var(--btn-color, #1c47c6) 100%); color: #fff; box-shadow: 0 10px 26px rgba(4, 17, 98, 0.18); }
+.eyebrow { margin: 0; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.85; }
+.hero h1 { margin: 0.2rem 0; font-size: 1.6rem; }
+.hero-sub { margin: 0; font-size: 0.86rem; opacity: 0.88; }
+.hero-badges { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.status-badge, .fee-badge { padding: 0.28rem 0.72rem; border-radius: 9999px; font-size: 0.76rem; font-weight: 700; background: rgba(255, 255, 255, 0.18); border: 1px solid rgba(255, 255, 255, 0.35); }
+.tabs { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.tabs button { padding: 0.54rem 1rem; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; color: #475569; font-weight: 600; cursor: pointer; font-size: 0.86rem; }
+.tabs button.active { background: var(--deep-color, #041162); border-color: var(--deep-color, #041162); color: #fff; }
+.card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; overflow: hidden; box-shadow: 0 2px 8px rgba(4, 17, 98, 0.04); }
+.card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 1rem 1.25rem; border-bottom: 1px solid #e2e8f0; }
+.card-head h2 { margin: 0; font-size: 1.05rem; color: var(--deep-color, #041162); }
+.table-scroll { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.data-table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+.data-table th, .data-table td { padding: 0.75rem 0.95rem; border-bottom: 1px solid #f1f5f9; text-align: left; }
+.data-table th { background: #f8fafc; font-size: 0.74rem; text-transform: uppercase; color: #334155; }
+.fin-pill { display: inline-block; margin: 0.1rem 0.25rem 0.1rem 0; padding: 0.16rem 0.5rem; border-radius: 9999px; font-size: 0.74rem; font-weight: 600; background: #dcfce7; color: #166534; }
+.fin-pill.moroso { background: #fef3c7; color: #92400e; }
+.charge-chip { display: inline-block; margin: 0.1rem 0.25rem 0.1rem 0; padding: 0.16rem 0.45rem; border-radius: 6px; background: #eef2ff; color: var(--deep-color, #041162); font-size: 0.74rem; font-weight: 600; }
+.money { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.btn-primary { padding: 0.52rem 1rem; border: none; border-radius: 9px; background: linear-gradient(135deg, var(--deep-color, #041162), var(--btn-color, #1c47c6)); color: #fff; font-weight: 600; cursor: pointer; font-size: 0.85rem; }
+.btn-del { padding: 0.3rem 0.6rem; border-radius: 7px; border: 1px solid #fecaca; background: #fef2f2; color: #b91c1c; font-size: 0.76rem; font-weight: 600; cursor: pointer; }
+.stage-picker { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.chip { padding: 0.36rem 0.8rem; border: 1px solid #cbd5e1; border-radius: 9999px; background: #fff; font-weight: 600; font-size: 0.8rem; cursor: pointer; }
+.chip.active { background: var(--btn-color, #1c47c6); color: #fff; border-color: var(--btn-color, #1c47c6); }
+.alert-error { display: flex; justify-content: space-between; align-items: center; padding: 0.75rem 1rem; border-radius: 10px; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+.alert-warning { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.75rem 1rem; border-radius: 10px; background: #fffbeb; border: 1px solid #fcd34d; color: #92400e; font-size: 0.86rem; }
+.btn-retry, .btn-dismiss { background: #fff; border: 1px solid currentColor; border-radius: 6px; padding: 0.25rem 0.55rem; cursor: pointer; font-weight: 600; }
+.state-card, .empty { padding: 2rem; text-align: center; color: #64748b; }
+.muted { color: #94a3b8; font-size: 0.8rem; }

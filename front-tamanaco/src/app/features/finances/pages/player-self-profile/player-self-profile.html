@@ -77,6 +77,9 @@
       <button type="button" role="tab" [class.active]="activeTab() === 'completed'" (click)="activeTab.set('completed')">
         Cargos Completados ({{ data.completedCharges.length }})
       </button>
+      <button type="button" role="tab" [class.active]="activeTab() === 'tournaments'" (click)="openTournamentsTab()">
+        Mis Torneos
+      </button>
     </div>
 
     @if (activeTab() === 'pending') {
@@ -117,7 +120,7 @@
           </tbody>
         </table>
       </section>
-    } @else {
+    } @else if (activeTab() === 'completed') {
       <section class="table-card" aria-label="Cargos completados">
         <table class="data-table">
           <thead>
@@ -155,6 +158,46 @@
             }
           </tbody>
         </table>
+      </section>
+    } @else {
+      <section class="my-tours-wrap" aria-label="Mis torneos">
+        @if (tournamentsLoading()) {
+          <div class="state-card">Cargando tus torneos...</div>
+        } @else {
+          @for (tour of myTournaments(); track tour.tourKey) {
+            <article class="state-card" style="text-align: left; display: flex; flex-direction: column; gap: 1rem;">
+              <div>
+                <h2 style="margin: 0; color: var(--deep-color, #041162);">{{ tour.tourName }}</h2>
+                <p style="margin: 0.2rem 0 0; font-size: 0.85rem;">{{ tour.modality }} · {{ tour.categoryName || 'Categoría' }} · {{ tour.myLabel }}</p>
+              </div>
+              @for (st of tour.standings; track st.stageKey) {
+                @for (g of st.groups; track g.groupStageKey) {
+                  <div>
+                    <h3 style="margin: 0 0 0.4rem; font-size: 0.9rem;">{{ st.stageName }} — {{ g.groupName }}</h3>
+                    <table class="data-table">
+                      <thead><tr><th>#</th><th>Participante</th><th>PJ</th><th>G-P</th><th>Pts</th></tr></thead>
+                      <tbody>
+                        @for (r of g.rows; track r.participationKey) {
+                          <tr><td>{{ r.position }}</td><td>{{ r.label }}</td><td>{{ r.played }}</td><td>{{ r.won }}-{{ r.lost }}</td><td><strong>{{ r.points }}</strong></td></tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                }
+              }
+              @for (bs of bracketStagesFor(tour); track bs.tournamentStageKey) {
+                <app-bracket-tree-svg
+                  [title]="bs.stageName"
+                  [matches]="bs.matches"
+                  [readOnly]="true"
+                  [highlightParticipationKey]="tour.myParticipationKey"
+                />
+              }
+            </article>
+          } @empty {
+            <div class="state-card">Aún no estás inscrito en ningún torneo.</div>
+          }
+        }
       </section>
     }
   }
