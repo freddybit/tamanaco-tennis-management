@@ -23,7 +23,7 @@
 
 ## 2026-12-26 — [SPEC-026] Implementación, Verificación Paralela y SQA en Verde (Registro Multi-divisa de Pagos con Conversión a USD)
 - **Equipo / Fase**: Equipo 3 (Implementación + Verificadores paralelos solo-lectura) y Equipo 4 (SQA Estático y Dinámico)
-- **Rama / PR**: `feature/SPEC-026-multicurrency-payment-conversion` (creada desde `dev` `6b69a7d`; commits trazables: `e293c88`, `fa1d47a`, `10f7f51`, `c98c7ce`, `fb05b47`; pendiente push/PR — Gate 3)
+- **Rama / PR**: `feature/SPEC-026-multicurrency-payment-conversion` (creada desde `dev` `6b69a7d`; **PR #9**: https://github.com/freddybit/tamanaco-tennis-management/pull/9; commits trazables: `e293c88`, `fa1d47a`, `10f7f51`, `c98c7ce`, `fb05b47`, `f3732c5`)
 - **Spec / Diseño**: `docs/specs/SPEC-026-multicurrency-payment-entry-and-usd-conversion/{spec,design}.md`, `docs/adr/0005-multicurrency-payment-conversion-and-additive-migration.md`
 - **Cambios realizados**:
   - **BD (`sql/` & `.agents/scripts/` — `fa1d47a`)**: `sql/create.sql` (`Payment.originalAmount NUMERIC(12,2) NOT NULL`, `Payment.bolivarExchange` ampliada a `NUMERIC(12,4) NOT NULL`), nuevos `sql/apply-multicurrency-payments-update.sql` y `.agents/scripts/apply-multicurrency-payments-db.js` (migración aditiva e idempotente sin `drop.sql` con backfill `WHERE originalamount IS NULL`). Se mantienen 39 tablas, 56 FKs y 26 permisos.
@@ -40,7 +40,9 @@
     - Seguridad: 0 `.env`, 0 secretos, SQL parametrizado, DTOs cerrados anti-IDOR, anti-CSV-injection, 0 sinks XSS.
 - **Pendientes / Bloqueos**:
   - **Docker Desktop apagado** (`localhost:5433` cerrado, `DATABASE_URL_TEST` sin definir): `test/payments.e2e-spec.ts` y la doble corrida de `apply-multicurrency-payments-db.js --target=test` no pudieron ejecutarse contra PostgreSQL vivo en esta máquina.
-  - **Gate 3**: esperando aprobación humana para `git push`, apertura de PR hacia `dev` y ejecución no destructiva de `node .agents/scripts/apply-multicurrency-payments-db.js` (x2 idempotente) sobre **Neon dev**.
+  - **Gate 3 ejecutado (2026-12-26)**:
+    - **Neon dev migrado e idempotente (x2)**: `MULTICURRENCY_PAYMENTS_UPDATE_OK: { total_payments: 3, null_original_amounts: 0 }` (`payment.originalamount: numeric(12,2) nullable=NO`, `payment.bolivarexchange: numeric(12,4) nullable=NO`, `payment.paymentamount: numeric(10,2) nullable=NO`).
+    - **PR #9 abierto hacia `dev`** (sin auto-merge): https://github.com/freddybit/tamanaco-tennis-management/pull/9. Pendiente revisión y merge del usuario hacia `dev`.
 
 ---
 
