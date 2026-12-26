@@ -1,6 +1,6 @@
 -- Semilla idempotente de Roles y Permisos RBAC (SPEC-013)
 -- 3 roles iniciales: ADMIN, STAFF, PLAYER
--- 24 permisos por módulo (backoffice, accounts, players, payments, categories, tournaments, matches)
+-- 25 permisos por módulo (backoffice, accounts, players, payments, categories, tournaments, matches)
 
 INSERT INTO Role (roleName, roleDescription) VALUES
     ('ADMIN', 'Administrador general del Club Tamanaco con control total sobre todos los módulos y gestión de cuentas'),
@@ -28,6 +28,7 @@ INSERT INTO Permission (module, slug, description) VALUES
     ('payments', 'payments:create', 'Registrar pagos, cargos y productos'),
     ('payments', 'payments:update', 'Actualizar pagos, cargos y productos'),
     ('payments', 'payments:delete', 'Eliminar pagos, cargos y productos'),
+    ('payments', 'payments:read_self', 'Consultar únicamente su propia cuenta corriente, cargos pendientes y completados'),
 
     -- Categorías y Rankings
     ('categories', 'categories:read', 'Consultar categorías de tenis y rankings'),
@@ -48,7 +49,7 @@ INSERT INTO Permission (module, slug, description) VALUES
     ('matches', 'matches:delete', 'Eliminar partidos y registros asociados')
 ON CONFLICT (slug) DO NOTHING;
 
--- ADMIN: todos los permisos (24)
+-- ADMIN: todos los permisos (25)
 INSERT INTO RolePermission (Permission_permissionKey, Role_roleKey)
 SELECT p.permissionKey, r.roleKey
 FROM Permission p
@@ -80,10 +81,10 @@ WHERE p.slug IN (
 )
 ON CONFLICT (Permission_permissionKey, Role_roleKey) DO NOTHING;
 
--- PLAYER: solo lectura de su propia ficha (1)
+-- PLAYER: solo lectura de su propia ficha y cuenta financiera (2)
 INSERT INTO RolePermission (Permission_permissionKey, Role_roleKey)
 SELECT p.permissionKey, r.roleKey
 FROM Permission p
 JOIN Role r ON r.roleName = 'PLAYER'
-WHERE p.slug IN ('players:read_self')
+WHERE p.slug IN ('players:read_self', 'payments:read_self')
 ON CONFLICT (Permission_permissionKey, Role_roleKey) DO NOTHING;

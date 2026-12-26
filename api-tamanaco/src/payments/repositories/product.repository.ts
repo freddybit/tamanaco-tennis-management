@@ -1,52 +1,40 @@
-import { Injectable } from "@nestjs/common";
-import { InjectRepository } from "@nestjs/typeorm";
-import { Product } from "../entities/product.entity";
-import { Repository } from "typeorm";
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Product } from '../entities/product.entity';
 
 @Injectable()
 export class ProductRepository {
+  constructor(
+    @InjectRepository(Product)
+    private readonly typeOrmRepository: Repository<Product>,
+  ) {}
 
-    private readonly typeOrmRepository: Repository<Product>;
+  async create(product: Product): Promise<Product> {
+    const newProduct = this.typeOrmRepository.create(product);
+    return await this.typeOrmRepository.save(newProduct);
+  }
 
-    constructor(
-        @InjectRepository(Product)
-        typeOrmRepository: Repository<Product>
-    ) {
-        this.typeOrmRepository = typeOrmRepository;
-    }
+  async findById(productKey: number): Promise<Product | null> {
+    return await this.typeOrmRepository.findOne({
+      where: { productKey },
+      relations: {
+        charges: true,
+      },
+    });
+  }
 
-    async create(product: Product) {
-        const newProduct = this.typeOrmRepository.create(product);
-        return await this.typeOrmRepository.save(newProduct);
-    }
+  async findAll(): Promise<Product[]> {
+    return await this.typeOrmRepository.find({
+      order: { productKey: 'DESC' },
+    });
+  }
 
-    async findById(productKey: number): Promise<Product | null> {
-        return await this.typeOrmRepository.findOne({
-            where: { productKey },
-            relations: {
-                charges: true
-            }
-        });
-    }
+  async update(product: Product): Promise<Product> {
+    return await this.typeOrmRepository.save(product);
+  }
 
-    async findAll(): Promise<Product[]> {
-        return await this.typeOrmRepository.find();
-    }
-
-    async update(updateProduct: Product) {
-        await this.typeOrmRepository.update(
-            { productKey: updateProduct.productKey },
-            {
-                productDescription: updateProduct.productDescription,
-                productObservation: updateProduct.productObservation,
-                productPrice: updateProduct.productPrice,
-                productDate: updateProduct.productDate
-            }
-        );
-    }
-
-    async deleteById(productKey: number) {
-        await this.typeOrmRepository.delete({ productKey });
-    }
-
+  async deleteById(productKey: number): Promise<void> {
+    await this.typeOrmRepository.delete({ productKey });
+  }
 }
