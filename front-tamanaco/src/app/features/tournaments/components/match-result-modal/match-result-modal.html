@@ -75,7 +75,10 @@
             <label class="chk">
               <input type="checkbox" [(ngModel)]="s.tieBreak" /> TB
             </label>
-            @if (s.tieBreak) {
+            <label class="chk">
+              <input type="checkbox" [(ngModel)]="s.superTieBreak" /> STB
+            </label>
+            @if (s.tieBreak || s.superTieBreak) {
               <input class="tb-inp" type="number" min="0" [(ngModel)]="s.tiePlayerOne" placeholder="T1" />
               <input class="tb-inp" type="number" min="0" [(ngModel)]="s.tiePlayerTwo" placeholder="T2" />
             }

@@ -32,6 +32,7 @@
         <option value="OPEN">Abierto</option>
         <option value="IN_PROGRESS">En curso</option>
         <option value="COMPLETED">Finalizado</option>
+        <option value="CANCELLED">Cancelado</option>
       </select>
       <select [ngModel]="modalityFilter()" (ngModelChange)="modalityFilter.set($event)" aria-label="Filtrar por modalidad">
         <option value="">Todas las modalidades</option>
@@ -124,6 +125,7 @@
           <option value="OPEN">Inscripciones abiertas</option>
           <option value="IN_PROGRESS">En curso</option>
           <option value="COMPLETED">Finalizado</option>
+          <option value="CANCELLED">Cancelado</option>
         </select>
       </label>
       <label><span>Fecha inicio</span><input type="date" [ngModel]="formStart()" (ngModelChange)="formStart.set($event)" /></label>

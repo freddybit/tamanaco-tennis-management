@@ -495,8 +495,8 @@ export class StagesService {
         RecordStatusMatch,
         queryRunner.manager.create(RecordStatusMatch, {
           dateRecordStatusMatch: new Date(),
-          MatchStatus_matchStatusKey: status.matchStatusKey,
-          Match_matchKey: savedMatch.matchKey,
+          matchStatus_matchStatusKey: status.matchStatusKey,
+          match_matchKey: savedMatch.matchKey,
         }),
       );
 

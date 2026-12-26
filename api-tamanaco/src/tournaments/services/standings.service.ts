@@ -382,6 +382,7 @@ export class StandingsService {
     const computeRanking = (p?: Participation): number | null => {
       if (!p) return null;
       if (p.player) return getPlayerRankingInCategory(p.player, tournament.tennisCategory_catKey);
+      if (cfg.doublesSeedingMode === 'MANUAL') return null;
       const ranks = (p.double?.playerDoubles ?? [])
         .map((pd) => getPlayerRankingInCategory(pd.player, tournament.tennisCategory_catKey))
         .filter((r): r is number => r != null);

@@ -45,8 +45,12 @@ describe('MatchesService (SPEC-021)', () => {
   const setupMatch = () => {
     queryRunner.manager.findOne.mockImplementation(async (entity: any, opts: any) => {
       if (entity === Match) {
+        if (opts?.lock) {
+          return { matchKey: 10 };
+        }
         return {
           matchKey: 10,
+          isBye: false,
           tournamentStage_tournamentStageKey: 5,
           tournamentStage: { tournament_tourKey: 1 },
           playerMatches: [

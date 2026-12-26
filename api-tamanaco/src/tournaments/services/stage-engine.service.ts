@@ -138,8 +138,8 @@ export class StageEngineService {
         RecordStatusMatch,
         manager.create(RecordStatusMatch, {
           dateRecordStatusMatch: new Date(),
-          MatchStatus_matchStatusKey: initialStatus.matchStatusKey,
-          Match_matchKey: updated.matchKey,
+          matchStatus_matchStatusKey: initialStatus.matchStatusKey,
+          match_matchKey: updated.matchKey,
         }),
       );
 
@@ -309,8 +309,8 @@ export class StageEngineService {
               RecordStatusMatch,
               queryRunner.manager.create(RecordStatusMatch, {
                 dateRecordStatusMatch: new Date(),
-                MatchStatus_matchStatusKey: pendingStatus.matchStatusKey,
-                Match_matchKey: m.matchKey,
+                matchStatus_matchStatusKey: pendingStatus.matchStatusKey,
+                match_matchKey: m.matchKey,
               }),
             );
             createdMatches.push(m);
@@ -372,8 +372,8 @@ export class StageEngineService {
             RecordStatusMatch,
             queryRunner.manager.create(RecordStatusMatch, {
               dateRecordStatusMatch: new Date(),
-              MatchStatus_matchStatusKey: pendingStatus.matchStatusKey,
-              Match_matchKey: m.matchKey,
+              matchStatus_matchStatusKey: pendingStatus.matchStatusKey,
+              match_matchKey: m.matchKey,
             }),
           );
           createdMatches.push(m);
@@ -402,8 +402,8 @@ export class StageEngineService {
             RecordStatusMatch,
             queryRunner.manager.create(RecordStatusMatch, {
               dateRecordStatusMatch: new Date(),
-              MatchStatus_matchStatusKey: byeStatus.matchStatusKey,
-              Match_matchKey: byeMatch.matchKey,
+              matchStatus_matchStatusKey: byeStatus.matchStatusKey,
+              match_matchKey: byeMatch.matchKey,
             }),
           );
           createdMatches.push(byeMatch);
@@ -549,15 +549,13 @@ export class StageEngineService {
             entryType: spA.entryType,
             manualSlot: spA.manualSlot,
           }),
-          queryRunner.manager.create(StageParticipation, [
-            {
-              TournamentStage_tournamentStageKey: dto.targetStageKey,
-              Participation_parKey: dto.sourceParticipationKey,
-              seedNumber: spB.seedNumber,
-              entryType: spB.entryType,
-              manualSlot: spB.manualSlot,
-            },
-          ])[0],
+          queryRunner.manager.create(StageParticipation, {
+            TournamentStage_tournamentStageKey: dto.targetStageKey,
+            Participation_parKey: dto.sourceParticipationKey,
+            seedNumber: spB.seedNumber,
+            entryType: spB.entryType,
+            manualSlot: spB.manualSlot,
+          }),
         ]);
       }
 
@@ -749,8 +747,8 @@ export class StageEngineService {
           RecordStatusMatch,
           queryRunner.manager.create(RecordStatusMatch, {
             dateRecordStatusMatch: new Date(),
-            MatchStatus_matchStatusKey: pendingStatus.matchStatusKey,
-            Match_matchKey: m.matchKey,
+            matchStatus_matchStatusKey: pendingStatus.matchStatusKey,
+            match_matchKey: m.matchKey,
           }),
         );
         created.push(m);
@@ -779,8 +777,8 @@ export class StageEngineService {
           RecordStatusMatch,
           queryRunner.manager.create(RecordStatusMatch, {
             dateRecordStatusMatch: new Date(),
-            MatchStatus_matchStatusKey: byeStatus.matchStatusKey,
-            Match_matchKey: byeMatch.matchKey,
+            matchStatus_matchStatusKey: byeStatus.matchStatusKey,
+            match_matchKey: byeMatch.matchKey,
           }),
         );
         created.push(byeMatch);

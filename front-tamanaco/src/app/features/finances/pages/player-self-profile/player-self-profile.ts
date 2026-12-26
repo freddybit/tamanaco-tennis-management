@@ -71,9 +71,11 @@ export class PlayerSelfProfile implements OnInit {
         this.tournamentsLoaded.set(true);
         this.tournamentsLoading.set(false);
       },
-      error: () => {
+      error: (err) => {
         this.tournamentsLoading.set(false);
-        this.tournamentsLoaded.set(true);
+        this.errorMessage.set(
+          err?.error?.message || 'No se pudieron cargar tus torneos.',
+        );
       },
     });
   }

@@ -136,6 +136,7 @@ export class StagesController {
   @Post('stages/:stageKey/swap')
   swap(
     @Param('tourKey', ParseIntPipe) tourKey: number,
+    @Param('stageKey', ParseIntPipe) _stageKey: number,
     @Body() dto: SwapParticipantsDto,
   ) {
     return this.stageEngineService.swapParticipants(tourKey, dto);

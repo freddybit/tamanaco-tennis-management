@@ -43,10 +43,18 @@ export class MatchResultModal {
       );
       this.sets.set(
         m.sets.length > 0
-          ? m.sets.map((s) => ({ ...s }))
+          ? m.sets.map((s) => ({
+              setNumber: s.setNumber,
+              gamesPlayerOne: s.gamesPlayerOne,
+              gamesPlayerTwo: s.gamesPlayerTwo,
+              tieBreak: Boolean(s.tieBreak),
+              tiePlayerOne: s.tiePlayerOne ?? null,
+              tiePlayerTwo: s.tiePlayerTwo ?? null,
+              superTieBreak: Boolean(s.superTieBreak),
+            }))
           : [
-              { setNumber: 1, gamesPlayerOne: 6, gamesPlayerTwo: 0, tieBreak: false },
-              { setNumber: 2, gamesPlayerOne: 6, gamesPlayerTwo: 0, tieBreak: false },
+              { setNumber: 1, gamesPlayerOne: 6, gamesPlayerTwo: 0, tieBreak: false, superTieBreak: false },
+              { setNumber: 2, gamesPlayerOne: 6, gamesPlayerTwo: 0, tieBreak: false, superTieBreak: false },
             ],
       );
       this.slot1ParKey.set(m.slots[0]?.participationKey ?? null);
@@ -102,10 +110,22 @@ export class MatchResultModal {
     this.isSubmitting.set(true);
     this.errorMessage.set(null);
     const status = this.resultStatus();
+    const sanitizedSets: MatchSetScore[] =
+      status === 'WALKOVER'
+        ? []
+        : this.sets().map((s) => ({
+            setNumber: s.setNumber,
+            gamesPlayerOne: Number(s.gamesPlayerOne),
+            gamesPlayerTwo: Number(s.gamesPlayerTwo),
+            tieBreak: Boolean(s.tieBreak),
+            tiePlayerOne: s.tieBreak || s.superTieBreak ? Number(s.tiePlayerOne ?? 0) : null,
+            tiePlayerTwo: s.tieBreak || s.superTieBreak ? Number(s.tiePlayerTwo ?? 0) : null,
+            superTieBreak: Boolean(s.superTieBreak),
+          }));
     const payload = {
       status,
       winnerSlot: status === 'COMPLETED' ? undefined : this.winnerSlot(),
-      sets: status === 'WALKOVER' ? [] : this.sets(),
+      sets: sanitizedSets,
     };
 
     this.tournamentsService.recordMatchResult(this.tourKey(), m.matchKey, payload).subscribe({

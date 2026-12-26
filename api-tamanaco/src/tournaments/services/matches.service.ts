@@ -45,8 +45,13 @@ export class MatchesService {
       } else if (s.gamesPlayerTwo > s.gamesPlayerOne) {
         setsWon2 += 1;
       } else if (s.tieBreak || s.superTieBreak) {
-        const t1 = s.tiePlayerOne ?? 0;
-        const t2 = s.tiePlayerTwo ?? 0;
+        if (s.tiePlayerOne == null || s.tiePlayerTwo == null) {
+          throw new BadRequestException(
+            `Debes indicar tiePlayerOne y tiePlayerTwo en el set ${s.setNumber} con tie-break.`,
+          );
+        }
+        const t1 = s.tiePlayerOne;
+        const t2 = s.tiePlayerTwo;
         if (t1 === t2) {
           throw new BadRequestException(
             `El tie-break del set ${s.setNumber} no puede terminar empatado.`,
@@ -75,6 +80,14 @@ export class MatchesService {
     await queryRunner.startTransaction();
 
     try {
+      const lockedMatch = await queryRunner.manager.findOne(Match, {
+        where: { matchKey },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!lockedMatch) {
+        throw new NotFoundException(`Partido #${matchKey} no encontrado en el torneo #${tourKey}`);
+      }
+
       const match = await queryRunner.manager.findOne(Match, {
         where: { matchKey },
         relations: {
@@ -83,10 +96,14 @@ export class MatchesService {
           sets: true,
           recordStatusMatches: { matchStatus: true },
         },
-        lock: { mode: 'pessimistic_write' },
       });
       if (!match || match.tournamentStage?.tournament_tourKey !== tourKey) {
         throw new NotFoundException(`Partido #${matchKey} no encontrado en el torneo #${tourKey}`);
+      }
+      if (match.isBye) {
+        throw new BadRequestException(
+          'No se puede registrar un resultado manual en un partido BYE.',
+        );
       }
 
       const pm1 = (match.playerMatches ?? []).find((pm) => pm.slotNumber === 1);
@@ -175,8 +192,8 @@ export class MatchesService {
         RecordStatusMatch,
         queryRunner.manager.create(RecordStatusMatch, {
           dateRecordStatusMatch: new Date(),
-          MatchStatus_matchStatusKey: statusRow.matchStatusKey,
-          Match_matchKey: matchKey,
+          matchStatus_matchStatusKey: statusRow.matchStatusKey,
+          match_matchKey: matchKey,
         }),
       );
 
@@ -229,8 +246,8 @@ export class MatchesService {
         RecordStatusMatch,
         queryRunner.manager.create(RecordStatusMatch, {
           dateRecordStatusMatch: new Date(),
-          MatchStatus_matchStatusKey: statusRow.matchStatusKey,
-          Match_matchKey: matchKey,
+          matchStatus_matchStatusKey: statusRow.matchStatusKey,
+          match_matchKey: matchKey,
         }),
       );
 

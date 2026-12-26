@@ -122,13 +122,21 @@ export class TournamentWorkspace implements OnInit {
       this.tournamentsService.getPlayers().subscribe({
         next: (rows: any[]) => {
           this.players.set(
-            (rows ?? []).map((r) => ({
-              profileKey: r.profileKey,
-              firstName: r.firstName,
-              firstLastname: r.firstLastname,
-              docNumber: r.identityDocument?.docNumber ?? null,
-              statusName: r.playerStatus?.[0]?.status?.statusName ?? 'Al día',
-            })),
+            (rows ?? []).map((r) => {
+              const sortedStatuses = [...(r.playerStatus ?? [])].sort((a: any, b: any) => {
+                const diff =
+                  new Date(b.playerStatusDate ?? 0).getTime() -
+                  new Date(a.playerStatusDate ?? 0).getTime();
+                return diff !== 0 ? diff : (b.playerStatusKey ?? 0) - (a.playerStatusKey ?? 0);
+              });
+              return {
+                profileKey: r.profileKey,
+                firstName: r.firstName,
+                firstLastname: r.firstLastname,
+                docNumber: r.identityDocument?.docNumber ?? null,
+                statusName: sortedStatuses[0]?.status?.statusName ?? 'Al día',
+              };
+            }),
           );
         },
         error: () => {},

@@ -138,6 +138,7 @@ export class ProgressionService {
     await queryRunner.startTransaction();
 
     let promotedCount = 0;
+    let shouldGenerate = false;
 
     try {
       const targetStage = await queryRunner.manager.findOne(TournamentStage, {
@@ -168,22 +169,25 @@ export class ProgressionService {
         }
       }
 
+      shouldGenerate = autoGenerate && targetStage.controlMode !== 'MANUAL';
       await queryRunner.commitTransaction();
-
-      if (autoGenerate && targetStage.controlMode !== 'MANUAL') {
-        await this.stageEngineService.generate(tourKey, targetStageKey, false);
-      }
-
-      return {
-        promotedCount,
-        qualifiedTotal: qualifiedParKeys.length,
-        targetStageKey,
-      };
     } catch (error) {
-      await queryRunner.rollbackTransaction();
+      if (queryRunner.isTransactionActive) {
+        await queryRunner.rollbackTransaction();
+      }
       mapPgError(error, 'Error al promover clasificados a la siguiente fase');
     } finally {
       await queryRunner.release();
     }
+
+    if (shouldGenerate) {
+      await this.stageEngineService.generate(tourKey, targetStageKey, false);
+    }
+
+    return {
+      promotedCount,
+      qualifiedTotal: qualifiedParKeys.length,
+      targetStageKey,
+    };
   }
 }

@@ -6,6 +6,7 @@ import {
   IsIn,
   IsInt,
   IsNumber,
+  IsObject,
   IsOptional,
   IsString,
   MaxLength,
@@ -183,6 +184,7 @@ export class CreateStageLinkDto {
   linkType?: StageLinkType;
 
   @IsOptional()
+  @IsObject()
   linkRule?: Record<string, any>;
 }
 

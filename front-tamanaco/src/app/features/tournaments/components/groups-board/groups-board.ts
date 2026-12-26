@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { FinanceModal } from '../../../finances/components/finance-modal/finance-modal';
 import type {
@@ -75,12 +75,20 @@ export class GroupsBoard {
     return this.groupStages().find((s) => s.tournamentStageKey === key) ?? this.groupStages()[0] ?? null;
   });
 
+  private lastAppliedInitialStageKey: number | null = null;
+
   constructor() {
     effect(() => {
       const stages = this.groupStages();
       const preferred = this.initialStageKey();
-      const current = this.selectedStageKey();
-      if (preferred && stages.some((s) => s.tournamentStageKey === preferred)) {
+      const current = untracked(() => this.selectedStageKey());
+
+      if (
+        preferred != null &&
+        preferred !== this.lastAppliedInitialStageKey &&
+        stages.some((s) => s.tournamentStageKey === preferred)
+      ) {
+        this.lastAppliedInitialStageKey = preferred;
         this.selectedStageKey.set(preferred);
       } else if ((!current || !stages.some((s) => s.tournamentStageKey === current)) && stages.length > 0) {
         this.selectedStageKey.set(stages[0].tournamentStageKey);
