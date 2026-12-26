@@ -9,6 +9,7 @@ import {
   IsOptional,
   IsPositive,
   IsString,
+  Max,
   MaxLength,
   Min,
   ValidateNested,
@@ -29,12 +30,15 @@ export class CreatePaymentDto {
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })
   @IsPositive()
-  paymentAmount!: number;
+  @Max(9_999_999_999.99)
+  originalAmount!: number;
 
+  @IsOptional()
   @Type(() => Number)
-  @IsNumber({ maxDecimalPlaces: 2 })
+  @IsNumber({ maxDecimalPlaces: 4 })
   @IsPositive()
-  bolivarExchange!: number;
+  @Max(99_999_999.9999)
+  bolivarExchange?: number;
 
   @IsIn(['USD', 'VES', 'EUR'])
   badge!: 'USD' | 'VES' | 'EUR';

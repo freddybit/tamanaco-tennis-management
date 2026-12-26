@@ -1,5 +1,5 @@
 import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
-import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
+import { CurrencyPipe, DatePipe } from '@angular/common';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { finalize, forkJoin } from 'rxjs';
@@ -13,6 +13,13 @@ import {
   chargeStatusLabel,
   getInitials,
 } from '../../utils/finance-labels.util';
+import {
+  exchangeRateLabel,
+  formatExchangeRate,
+  formatOriginalCurrency,
+  originalAmountLabel,
+  previewUsdConversion,
+} from '../../utils/currency-conversion.util';
 import {
   extractBlobErrorMessage,
   triggerBlobDownload,
@@ -31,7 +38,7 @@ import type {
 
 @Component({
   selector: 'app-account-details',
-  imports: [RouterLink, ReactiveFormsModule, FormsModule, CurrencyPipe, DatePipe, DecimalPipe, FinanceModal],
+  imports: [RouterLink, ReactiveFormsModule, FormsModule, CurrencyPipe, DatePipe, FinanceModal],
   templateUrl: './account-details.html',
   styleUrl: './account-details.css',
 })
@@ -63,6 +70,10 @@ export class AccountDetails implements OnInit {
   readonly accountStatusLabel = accountStatusLabel;
   readonly getInitials = getInitials;
   readonly chargeProgressPercent = chargeProgressPercent;
+  readonly formatOriginalCurrency = formatOriginalCurrency;
+  readonly formatExchangeRate = formatExchangeRate;
+  readonly originalAmountLabel = originalAmountLabel;
+  readonly exchangeRateLabel = exchangeRateLabel;
 
   readonly openCharges = computed(() =>
     (this.account()?.charges ?? []).filter(
@@ -107,14 +118,14 @@ export class AccountDetails implements OnInit {
       nonNullable: true,
       validators: [Validators.required, Validators.min(1)],
     }),
-    paymentAmount: new FormControl<number>(0, {
+    badge: new FormControl<CurrencyBadge>('USD', { nonNullable: true }),
+    originalAmount: new FormControl<number>(0, {
       nonNullable: true,
       validators: [Validators.required, Validators.min(0.01), Validators.pattern(/^\d+(\.\d{1,2})?$/)],
     }),
-    badge: new FormControl<CurrencyBadge>('USD', { nonNullable: true }),
-    bolivarExchange: new FormControl<number>(1, {
+    bolivarExchange: new FormControl<number>({ value: 1, disabled: true }, {
       nonNullable: true,
-      validators: [Validators.required, Validators.min(0.01), Validators.pattern(/^\d+(\.\d{1,2})?$/)],
+      validators: [Validators.required, Validators.min(0.0001), Validators.pattern(/^\d+(\.\d{1,4})?$/)],
     }),
     transmitter: new FormControl('', {
       nonNullable: true,
@@ -130,18 +141,50 @@ export class AccountDetails implements OnInit {
     }),
   });
 
-  get vesEquivalent(): number | null {
+  get selectedBadge(): CurrencyBadge {
+    return this.paymentForm.controls.badge.value;
+  }
+
+  get convertedUsdPreview(): number | null {
     const raw = this.paymentForm.getRawValue();
-    if (raw.badge !== 'VES') return null;
-    const amount = Number(raw.paymentAmount);
-    const rate = Number(raw.bolivarExchange);
-    if (!Number.isFinite(amount) || !Number.isFinite(rate) || amount <= 0 || rate <= 0) return null;
-    return Number((amount * rate).toFixed(2));
+    return previewUsdConversion(
+      raw.originalAmount,
+      raw.badge,
+      raw.badge === 'USD' ? 1 : raw.bolivarExchange,
+    );
+  }
+
+  get isConvertedAmountTooLow(): boolean {
+    const preview = this.convertedUsdPreview;
+    return preview !== null && preview < 0.01;
   }
 
   get manualCreditSurplus(): number {
-    const amount = Number(this.paymentForm.controls.paymentAmount.value) || 0;
+    const amount = this.convertedUsdPreview ?? 0;
     return Math.max(0, Number((amount - this.manualAllocatedTotal()).toFixed(2)));
+  }
+
+  private syncRateControlState(
+    badge: CurrencyBadge,
+    rate?: number,
+    clearIfUnitRate = false,
+  ): void {
+    const rateControl = this.paymentForm.controls.bolivarExchange;
+    if (badge === 'USD') {
+      rateControl.setValue(1, { emitEvent: false });
+      rateControl.disable({ emitEvent: false });
+    } else {
+      rateControl.enable({ emitEvent: false });
+      const nextRate = rate !== undefined ? rate : rateControl.value;
+      rateControl.setValue(clearIfUnitRate && nextRate === 1 ? 0 : nextRate, {
+        emitEvent: false,
+      });
+    }
+  }
+
+  onBadgeChange(): void {
+    this.syncRateControlState(this.paymentForm.controls.badge.value, undefined, true);
+    this.modalError.set(null);
   }
 
   ngOnInit(): void {
@@ -215,13 +258,14 @@ export class AccountDetails implements OnInit {
       this.manualAllocations.set({});
       this.paymentForm.reset({
         paymentMethod_payMetKey: this.paymentMethods()[0]?.payMetKey ?? 0,
-        paymentAmount: 0,
         badge: 'USD',
+        originalAmount: 0,
         bolivarExchange: 1,
         transmitter: this.account()?.player.fullName ?? '',
         receptor: 'Club Tamanaco',
         paymentDate: new Date().toISOString().slice(0, 10),
       });
+      this.syncRateControlState('USD', 1);
     }
     if (panel === 'settings' && this.account()) {
       this.accountSettingsForm.reset({
@@ -377,15 +421,17 @@ export class AccountDetails implements OnInit {
     this.editingPayment.set(payment);
     this.allocationMode.set('FIFO');
     this.manualAllocations.set({});
+    const badge = payment.badge as CurrencyBadge;
     this.paymentForm.patchValue({
       paymentMethod_payMetKey: payment.paymentMethod_payMetKey,
-      paymentAmount: payment.paymentAmount,
-      badge: payment.badge as CurrencyBadge,
-      bolivarExchange: payment.bolivarExchange,
+      badge,
+      originalAmount: payment.originalAmount,
+      bolivarExchange: badge === 'USD' ? 1 : payment.bolivarExchange,
       transmitter: payment.transmitter,
       receptor: payment.receptor,
       paymentDate: payment.paymentDate.slice(0, 10),
     });
+    this.syncRateControlState(badge, badge === 'USD' ? 1 : payment.bolivarExchange);
     this.activePanel.set('payment');
   }
 
@@ -401,6 +447,12 @@ export class AccountDetails implements OnInit {
     }
 
     const raw = this.paymentForm.getRawValue();
+    const convertedUsd = this.convertedUsdPreview;
+    if (convertedUsd === null || convertedUsd < 0.01) {
+      this.modalError.set('El monto convertido a USD debe ser al menos $0.01.');
+      return;
+    }
+
     let allocations: PaymentAllocationInput[] | undefined;
 
     if (this.allocationMode() === 'MANUAL') {
@@ -413,8 +465,10 @@ export class AccountDetails implements OnInit {
         }));
 
       const totalAlloc = allocations.reduce((sum, a) => sum + a.amountApplied, 0);
-      if (totalAlloc > Number(raw.paymentAmount) + 0.0001) {
-        this.modalError.set('La suma de las imputaciones manuales no puede exceder el monto total del pago.');
+      if (totalAlloc > convertedUsd + 0.0001) {
+        this.modalError.set(
+          `La suma de las imputaciones manuales no puede exceder el monto convertido ($${convertedUsd.toFixed(2)} USD).`,
+        );
         return;
       }
 
@@ -429,13 +483,14 @@ export class AccountDetails implements OnInit {
       }
     }
 
+    const effectiveRate = raw.badge === 'USD' ? 1 : Number(raw.bolivarExchange);
     const editing = this.editingPayment();
     const request$ = editing
       ? this.financesService.updatePayment(editing.paymentKey, {
           paymentMethod_payMetKey: Number(raw.paymentMethod_payMetKey),
-          paymentAmount: Number(raw.paymentAmount),
+          originalAmount: Number(raw.originalAmount),
           badge: raw.badge,
-          bolivarExchange: Number(raw.bolivarExchange),
+          bolivarExchange: effectiveRate,
           transmitter: raw.transmitter.trim(),
           receptor: raw.receptor.trim(),
           paymentDate: new Date(`${raw.paymentDate}T12:00:00Z`).toISOString(),
@@ -444,9 +499,9 @@ export class AccountDetails implements OnInit {
       : this.financesService.createPayment({
           account_accountKey: acc.accountKey,
           paymentMethod_payMetKey: Number(raw.paymentMethod_payMetKey),
-          paymentAmount: Number(raw.paymentAmount),
+          originalAmount: Number(raw.originalAmount),
           badge: raw.badge,
-          bolivarExchange: Number(raw.bolivarExchange),
+          bolivarExchange: effectiveRate,
           transmitter: raw.transmitter.trim(),
           receptor: raw.receptor.trim(),
           paymentDate: new Date(`${raw.paymentDate}T12:00:00Z`).toISOString(),

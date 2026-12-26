@@ -1,6 +1,6 @@
 # [SPEC-026] Registro Multi-divisa de Pagos (`USD` / `VES` / `EUR`) con Conversión Automática a USD
 
-- **Estado**: `Pendiente Gate 1` *(Bloque posterior separado a `SPEC-023..025`)*
+- **Estado**: `Listo para Despliegue` *(Verificación paralela y SQA en verde el 2026-12-26; pendiente Gate 3)*
 - **Fecha**: 2026-12-26
 - **Autor / Equipo**: Equipo 1 — Análisis de Requisitos
 - **Enlace Notion**: https://app.notion.com/p/44239948fd4481db82ecc9de03b95e7a?pvs=204
@@ -73,6 +73,9 @@ El objetivo de `SPEC-026` (**bloque separado posterior a `SPEC-023..025`**) es i
 6. **RN-6 (Reversión atómica en `PATCH`)**: Al cambiar `originalAmount`, `badge` o `bolivarExchange` en `PATCH /payments/:id`, se recalcula `paymentAmount (USD)` y, si el monto USD efectivo cambió (o se enviaron nuevas `allocations`), se revierten atómicamente las imputaciones previas y se re-imputa (manual o FIFO) dentro de la misma transacción con bloqueo `pessimistic_write` sobre `Account`.
 7. **RN-7 (Imputación manual contra el USD convertido)**: En el formulario de pago, la suma de `allocations` manuales se valida contra el `paymentAmount (USD)` convertido; cualquier excedente queda como saldo a favor en `USD`.
 8. **RN-8 (Migración no destructiva e idempotente)**: El script SQL de actualización para Neon dev solo usa `ALTER TABLE` / `UPDATE` idempotentes (sin `DROP TABLE`) y conserva intactos todos los pagos, imputaciones y saldos existentes.
+9. **RN-9 (Contrato DTO estricto y normalización en `USD`)**: `CreatePaymentDto` y `UpdatePaymentDto` reemplazan `paymentAmount` por `originalAmount` (enviar `paymentAmount` en el body es rechazado con `400 Bad Request` vía `forbidNonWhitelisted: true`). Cuando `badge === 'USD'`, `bolivarExchange` es opcional y se normaliza a `1` en servidor; si el cliente envía una tasa explícita distinta de `1` para `USD`, o si falta / es `<= 0` en `VES`/`EUR`, la API responde `400 Bad Request`.
+10. **RN-10 (Edición parcial `PATCH` cambiando divisa)**: Si `PATCH /payments/:id` cambia `badge` a `'VES'` o `'EUR'` (incluido cambiar entre `VES` y `EUR`) sin incluir una nueva `bolivarExchange` en el payload, el servidor responde `400 Bad Request`. Si cambia `badge` a `'USD'` sin enviar `bolivarExchange`, se auto-fija `bolivarExchange = 1` y se recalcula `paymentAmount = originalAmount`.
+11. **RN-11 (Compatibilidad DTO y evolución de exportaciones `SPEC-023`/`SPEC-024`)**: `PaymentDetailDto` expone `originalAmount` y mantiene `vesEquivalent = badge === 'VES' ? originalAmount : null` (exacto sin desvío de ±`0.01`) por compatibilidad. Las exportaciones CSV/Excel de Pagos evolucionan de `Tasa (Bs/USD)` / `Equivalente (Bs.)` a `Monto Recibido`, `Divisa`, `Tasa` (hasta 4 decimales) y `Monto Contable (USD)`; el estado de cuenta JSON/PDF/CSV refleja `originalAmount`, `badge`, `bolivarExchange` (4 decimales en `VES`/`EUR`) y `paymentAmount (USD)`.
 
 ## 6. Criterios de Aceptación (Given / When / Then)
 ### Escenario 1: Registro de pago en `USD`
@@ -130,4 +133,4 @@ El objetivo de `SPEC-026` (**bloque separado posterior a `SPEC-023..025`**) es i
 ## 8. Preguntas Abiertas y Aprobación (Gate 1)
 - [x] Todas las ambigüedades resueltas con el Product Owner (`USD` tasa=1, `VES` dividiendo `montoBs/tasa`, `EUR` multiplicando `montoEUR*tasa`, `originalAmount NUMERIC(12,2)` + `bolivarExchange NUMERIC(12,4)` con migración no destructiva, bloque separado posterior a `SPEC-023..025`).
 - [x] Sincronizado con Notion (https://app.notion.com/p/44239948fd4481db82ecc9de03b95e7a?pvs=204).
-- [ ] **Aprobado por el usuario (Gate 1)** *(bloque posterior independiente a `SPEC-023..025`)*.
+- [x] **Aprobado por el usuario (Gate 1)** (2026-12-26).

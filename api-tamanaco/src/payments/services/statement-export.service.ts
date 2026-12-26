@@ -310,10 +310,16 @@ export class StatementExportService {
         y += 16;
       } else {
         statement.payments.forEach((p) => {
-          const vesNote = p.vesEquivalent !== null ? ` · Eq. Bs. ${p.vesEquivalent.toFixed(2)}` : '';
+          const upperBadge = (p.badge ?? '').toUpperCase();
+          const receivedText =
+            upperBadge === 'VES'
+              ? `Recibido: Bs. ${p.originalAmount.toFixed(2)} (VES · tasa ${p.bolivarExchange.toFixed(4)})`
+              : upperBadge === 'EUR'
+                ? `Recibido: €${p.originalAmount.toFixed(2)} (EUR · tasa ${p.bolivarExchange.toFixed(4)})`
+                : `Recibido: $${p.originalAmount.toFixed(2)} (USD)`;
           const creditNote =
             p.unallocatedAmount > 0 ? ` · Saldo a favor: ${formatUsd(p.unallocatedAmount)}` : '';
-          const line = `${formatUtcDateDisplay(p.paymentDate)}  ·  Pago #${p.paymentKey} (${p.paymentMethodName ?? 'Método'})  —  ${formatUsd(p.paymentAmount)} USD [${p.badge} · tasa ${p.bolivarExchange.toFixed(2)}${vesNote}]${creditNote}`;
+          const line = `${formatUtcDateDisplay(p.paymentDate)}  ·  Pago #${p.paymentKey} (${p.paymentMethodName ?? 'Método'})  —  ${receivedText} → Abonado: ${formatUsd(p.paymentAmount)} USD${creditNote}`;
           doc.fontSize(8).font('Helvetica');
           const lineHeight = Math.max(14, doc.heightOfString(line, { width: contentWidth }) + 4);
           ensureSpace(lineHeight);

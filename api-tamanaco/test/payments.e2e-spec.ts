@@ -214,14 +214,14 @@ describe('Payments & Finances API (e2e - SPEC-016 & SPEC-017)', () => {
     expect(accAfterChargeA.body.balance).toBe(-35);
     expect(accAfterChargeA.body.delinquencyStatus).toBe('Moroso');
 
-    // 3. Payment $65 (surplus $30 credit balance) -> FIFO pays Charge A -> Al día
+    // 3. Payment in VES: 3412.50 / 52.50 = $65 USD (surplus $30 credit balance) -> FIFO pays Charge A -> Al día
     const paymentRes = await request(app.getHttpServer())
       .post('/payments')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         account_accountKey: accountKey,
         paymentMethod_payMetKey: zelleMethodKey,
-        paymentAmount: 65,
+        originalAmount: 3412.5,
         bolivarExchange: 52.5,
         badge: 'VES',
         transmitter: 'Rafael',
@@ -229,6 +229,8 @@ describe('Payments & Finances API (e2e - SPEC-016 & SPEC-017)', () => {
       })
       .expect(201);
     const paymentKey = paymentRes.body.paymentKey as number;
+    expect(paymentRes.body.originalAmount).toBe(3412.5);
+    expect(paymentRes.body.paymentAmount).toBe(65);
     expect(paymentRes.body.allocatedAmount).toBe(35);
     expect(paymentRes.body.unallocatedAmount).toBe(30);
 
@@ -323,7 +325,7 @@ describe('Payments & Finances API (e2e - SPEC-016 & SPEC-017)', () => {
         .send({
           account_accountKey: accountKey,
           paymentMethod_payMetKey: zelleMethodKey,
-          paymentAmount: 20,
+          originalAmount: 1050,
           bolivarExchange: 52.5,
           badge: 'VES',
           transmitter: '=CMD|calc',
@@ -409,5 +411,109 @@ describe('Payments & Finances API (e2e - SPEC-016 & SPEC-017)', () => {
         .delete(`/players/${playerBKey}`)
         .set('Authorization', `Bearer ${adminToken}`);
     }
+  });
+
+  it('SPEC-026: enforces multicurrency server conversion, rejects paymentAmount in body, and recalculates on PATCH', async () => {
+    // Rejects legacy paymentAmount field via forbidNonWhitelisted
+    await request(app.getHttpServer())
+      .post('/payments')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        account_accountKey: accountKey,
+        paymentMethod_payMetKey: zelleMethodKey,
+        paymentAmount: 50,
+        badge: 'USD',
+        transmitter: 'Rafael',
+        receptor: 'Club Tamanaco',
+      })
+      .expect(400);
+
+    // Rejects converted USD < $0.01
+    await request(app.getHttpServer())
+      .post('/payments')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        account_accountKey: accountKey,
+        paymentMethod_payMetKey: zelleMethodKey,
+        originalAmount: 0.1,
+        bolivarExchange: 50,
+        badge: 'VES',
+        transmitter: 'Rafael',
+        receptor: 'Club Tamanaco',
+      })
+      .expect(400);
+
+    // Creates EUR payment with 4-decimal rate (50 * 1.0854 = 54.27 USD)
+    const eurPay = await request(app.getHttpServer())
+      .post('/payments')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        account_accountKey: accountKey,
+        paymentMethod_payMetKey: zelleMethodKey,
+        originalAmount: 50,
+        bolivarExchange: 1.0854,
+        badge: 'EUR',
+        transmitter: 'Rafael',
+        receptor: 'Club Tamanaco',
+      })
+      .expect(201);
+    expect(eurPay.body.originalAmount).toBe(50);
+    expect(eurPay.body.bolivarExchange).toBe(1.0854);
+    expect(eurPay.body.paymentAmount).toBe(54.27);
+
+    // PATCH changing badge to VES without rate -> 400
+    await request(app.getHttpServer())
+      .patch(`/payments/${eurPay.body.paymentKey}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ badge: 'VES' })
+      .expect(400);
+
+    // PATCH updating VES payment rate -> recalculates USD atomically
+    const vesPay = await request(app.getHttpServer())
+      .post('/payments')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        account_accountKey: accountKey,
+        paymentMethod_payMetKey: zelleMethodKey,
+        originalAmount: 2625,
+        bolivarExchange: 52.5,
+        badge: 'VES',
+        transmitter: 'Rafael',
+        receptor: 'Club Tamanaco',
+      })
+      .expect(201);
+    expect(vesPay.body.paymentAmount).toBe(50);
+
+    const patchedVes = await request(app.getHttpServer())
+      .patch(`/payments/${vesPay.body.paymentKey}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ bolivarExchange: 65.625 })
+      .expect(200);
+    expect(patchedVes.body.paymentAmount).toBe(40);
+    expect(patchedVes.body.bolivarExchange).toBe(65.625);
+
+    // Rejects manual allocations exceeding converted USD amount
+    await request(app.getHttpServer())
+      .post('/payments')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        account_accountKey: accountKey,
+        paymentMethod_payMetKey: zelleMethodKey,
+        originalAmount: 2625,
+        bolivarExchange: 52.5,
+        badge: 'VES',
+        transmitter: 'Rafael',
+        receptor: 'Club Tamanaco',
+        allocations: [{ chargeKey: 1, amountApplied: 60 }],
+      })
+      .expect(400);
+
+    // Cleanup created payments
+    await request(app.getHttpServer())
+      .delete(`/payments/${eurPay.body.paymentKey}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    await request(app.getHttpServer())
+      .delete(`/payments/${vesPay.body.paymentKey}`)
+      .set('Authorization', `Bearer ${adminToken}`);
   });
 });

@@ -14,6 +14,7 @@ describe('ManagePayments (SPEC-025)', () => {
     getPaymentMethods: ReturnType<typeof vi.fn>;
     getAccounts: ReturnType<typeof vi.fn>;
     exportPayments: ReturnType<typeof vi.fn>;
+    createPayment: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(async () => {
@@ -23,6 +24,7 @@ describe('ManagePayments (SPEC-025)', () => {
           {
             paymentKey: 1,
             paymentAmount: 50,
+            originalAmount: 2625,
             paymentDate: '2026-12-05T12:00:00Z',
             bolivarExchange: 52.5,
             vesEquivalent: 2625,
@@ -67,10 +69,12 @@ describe('ManagePayments (SPEC-025)', () => {
           }),
         ),
       ),
+      createPayment: vi.fn().mockReturnValue(of({})),
     };
 
     const authMock = {
-      hasPermission: (slug: string) => slug === 'payments:read',
+      hasPermission: (slug: string) =>
+        slug === 'payments:read' || slug === 'payments:create',
     };
 
     await TestBed.configureTestingModule({
@@ -88,8 +92,11 @@ describe('ManagePayments (SPEC-025)', () => {
     await fixture.whenStable();
   });
 
-  it('displays VES equivalent and exports using accountKey + badge filters', () => {
-    expect(fixture.nativeElement.textContent).toContain('Bs. 2,625.00');
+  it('SPEC-026: displays received amount, 4-dec rate, USD amount, and exports with filters', () => {
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Bs. 2,625.00');
+    expect(text).toContain('52.5000');
+    expect(text).toContain('$50.00');
 
     const createSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock');
     const revokeSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
@@ -113,5 +120,38 @@ describe('ManagePayments (SPEC-025)', () => {
     createSpy.mockRestore();
     revokeSpy.mockRestore();
     clickSpy.mockRestore();
+  });
+
+  it('SPEC-026: blocks submission below $0.01 USD and submits EUR payment with 4-decimal rate', () => {
+    component.openCreateModal();
+    expect(component.paymentForm.controls.bolivarExchange.disabled).toBe(true);
+
+    component.paymentForm.patchValue({
+      account_accountKey: 1,
+      paymentMethod_payMetKey: 2,
+      badge: 'VES',
+      originalAmount: 0.1,
+      transmitter: 'Carlos',
+      receptor: 'Club Tamanaco',
+      paymentDate: '2026-12-10',
+    });
+    component.onBadgeChange();
+    component.paymentForm.controls.bolivarExchange.setValue(50);
+    expect(component.isConvertedAmountTooLow).toBe(true);
+    component.submitPayment();
+    expect(financesServiceMock.createPayment).not.toHaveBeenCalled();
+
+    component.paymentForm.patchValue({ badge: 'EUR', originalAmount: 50 });
+    component.onBadgeChange();
+    component.paymentForm.controls.bolivarExchange.setValue(1.0854);
+    expect(component.convertedUsdPreview).toBe(54.27);
+    component.submitPayment();
+    expect(financesServiceMock.createPayment).toHaveBeenCalledWith(
+      expect.objectContaining({
+        originalAmount: 50,
+        badge: 'EUR',
+        bolivarExchange: 1.0854,
+      }),
+    );
   });
 });

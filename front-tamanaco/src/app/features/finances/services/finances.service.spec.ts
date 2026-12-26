@@ -46,7 +46,7 @@ describe('FinancesService (SPEC-018)', () => {
       .createPayment({
         account_accountKey: 1,
         paymentMethod_payMetKey: 1,
-        paymentAmount: 50,
+        originalAmount: 2625,
         badge: 'VES',
         bolivarExchange: 52.5,
         transmitter: 'Carlos',
@@ -55,6 +55,7 @@ describe('FinancesService (SPEC-018)', () => {
       .subscribe();
     const pReq = httpMock.expectOne(`${environment.apiUrl}/payments`);
     expect(pReq.request.method).toBe('POST');
+    expect(pReq.request.body.originalAmount).toBe(2625);
     expect(pReq.request.body.badge).toBe('VES');
     pReq.flush({});
   });

@@ -19,6 +19,7 @@ export interface PaymentAllocationSummaryDto {
   charge_chargeKey: number;
   paymentDate?: Date;
   badge?: string;
+  originalAmount?: number;
   bolivarExchange?: number;
   paymentMethodName?: string | null;
   chargeDescription?: string | null;
@@ -49,6 +50,7 @@ export interface ChargeDetailDto {
 export interface PaymentDetailDto {
   paymentKey: number;
   paymentAmount: number;
+  originalAmount: number;
   paymentDate: Date;
   bolivarExchange: number;
   vesEquivalent: number | null;

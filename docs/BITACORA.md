@@ -21,6 +21,47 @@
 
 ---
 
+## 2026-12-26 — [SPEC-026] Implementación, Verificación Paralela y SQA en Verde (Registro Multi-divisa de Pagos con Conversión a USD)
+- **Equipo / Fase**: Equipo 3 (Implementación + Verificadores paralelos solo-lectura) y Equipo 4 (SQA Estático y Dinámico)
+- **Rama / PR**: `feature/SPEC-026-multicurrency-payment-conversion` (creada desde `dev` `6b69a7d`; **PR #9**: https://github.com/freddybit/tamanaco-tennis-management/pull/9; commits trazables: `e293c88`, `fa1d47a`, `10f7f51`, `c98c7ce`, `fb05b47`, `f3732c5`)
+- **Spec / Diseño**: `docs/specs/SPEC-026-multicurrency-payment-entry-and-usd-conversion/{spec,design}.md`, `docs/adr/0005-multicurrency-payment-conversion-and-additive-migration.md`
+- **Cambios realizados**:
+  - **BD (`sql/` & `.agents/scripts/` — `fa1d47a`)**: `sql/create.sql` (`Payment.originalAmount NUMERIC(12,2) NOT NULL`, `Payment.bolivarExchange` ampliada a `NUMERIC(12,4) NOT NULL`), nuevos `sql/apply-multicurrency-payments-update.sql` y `.agents/scripts/apply-multicurrency-payments-db.js` (migración aditiva e idempotente sin `drop.sql` con backfill `WHERE originalamount IS NULL`). Se mantienen 39 tablas, 56 FKs y 26 permisos.
+  - **Backend (`api-tamanaco/` — `10f7f51`, `fb05b47`)**: `payment.entity.ts` 1:1 con DDL; `money.util.ts` (`toRateUnits`, `fromRateUnits`, `roundRate`, `roundHalfUpDiv`, `convertPaymentToUsd` con aritmética exacta `BigInt`: `USD` tasa fija `1`, `VES` dividiendo `originalAmount / rate`, `EUR` multiplicando `originalAmount * rate`, rango `>= $0.01` y `<= $99,999,999.99`); `CreatePaymentDto`/`UpdatePaymentDto` (`originalAmount` reemplaza `paymentAmount` vía `forbidNonWhitelisted`, `bolivarExchange` opcional hasta 4 dec.); `PaymentsService` (`create` autoritativo, `update` normalizando `badge`, `400` al cambiar a `VES`/`EUR` sin tasa, auto-fijación `1` al pasar a `USD`, reversión y re-imputación atómica); `finance-mapper.util.ts` (`originalAmount`, `roundRate`, `vesEquivalent` exacto); `finances-accounts.service.ts` (descripciones de movimientos enriquecidas); `csv.util.ts` (`decimals?: number` configurable); `finances-export.service.ts` (CSV/XLSX con `Monto Recibido`, `Divisa`, `Tasa` a 4 dec. y `Monto Contable (USD)`); `statement-export.service.ts` (PDF/CSV con monto original, tasa 4 dec. y abonado USD); pruebas actualizadas en `money.util.spec.ts`, `payments.service.spec.ts`, `finances-export.service.spec.ts`, `finances-accounts.service.spec.ts`, `statement-export.service.spec.ts` y `test/payments.e2e-spec.ts`.
+  - **Frontend (`front-tamanaco/` — `c98c7ce`, `fb05b47`)**: `finance.model.ts`, nueva utilidad `currency-conversion.util.ts` (`previewUsdConversion` con `BigInt` espejo del backend, formateadores y etiquetas dinámicas), evolución de `AccountDetails`, `ManagePayments` y `PlayerSelfProfile` (selector divisa primero, tasa bloqueada en `1` para `USD` y editable hasta 4 dec. en `VES`/`EUR`, preservación de tasa `1.0000` al editar `EUR`, vista previa USD en vivo, alerta `< $0.01 USD`, imputación manual validada contra el USD convertido, y tablas con `Monto Recibido` + `Tasa` + `Monto Contable (USD)`); nuevos tests Vitest `currency-conversion.util.spec.ts` y `account-details.spec.ts`, más actualización de `finances.service.spec.ts`, `manage-payments.spec.ts` y `player-self-profile.spec.ts`.
+  - **Notion**: ficha `SPEC-026` (`TMN-31`) movida a `Listo para Despliegue`.
+- **Verificación y SQA**:
+  - **Verificadores paralelos solo-lectura (`verify_implementation.py`)**: Ronda 1 detectó 2 bloqueantes reales (`DB: PASS`, `Backend: FAIL` por tasas redondeadas a 2 dec. en `csv.util.ts`, `Frontend: FAIL` por `isConvertedAmountTooLow` aplicado a `accountSettingsForm` y `chargeForm` en `account-details.html`) → corregidos en `fb05b47` → **Ronda 2: `overall_status: PASS` (`DB: PASS`, `Backend: PASS`, `Frontend: PASS`, `0` bloqueantes)**.
+  - **SQA (`run_sqa_pipeline.py`) sobre `fb05b47`**: **`overall_status: PASS`** (`static: PASS`, `dynamic: PASS`, `0` defectos):
+    - `verify-schema-sync.js`: **39/39 tablas, 39 drop tables, 56/56 FKs, 0 errores (`SCHEMA_SYNC_PASS`)**.
+    - `nest build`: exit 0 | `tsc -p tsconfig.app.json --noEmit`: exit 0 | `ng build --configuration production`: exit 0 (3 rutas prerenderizadas; bundle inicial `792.10 kB`; `account-details.css` `6.16 kB`, `player-self-profile.css` `5.44 kB` — todos `< 8 kB`).
+    - Jest Backend: **`30/30` suites, `143/143` tests PASSED**.
+    - Vitest Frontend (`finances/`): **`12/12` suites, `28/28` tests PASSED**.
+    - Seguridad: 0 `.env`, 0 secretos, SQL parametrizado, DTOs cerrados anti-IDOR, anti-CSV-injection, 0 sinks XSS.
+- **Pendientes / Bloqueos**:
+  - **Docker Desktop apagado** (`localhost:5433` cerrado, `DATABASE_URL_TEST` sin definir): `test/payments.e2e-spec.ts` y la doble corrida de `apply-multicurrency-payments-db.js --target=test` no pudieron ejecutarse contra PostgreSQL vivo en esta máquina.
+  - **Gate 3 ejecutado (2026-12-26)**:
+    - **Neon dev migrado e idempotente (x2)**: `MULTICURRENCY_PAYMENTS_UPDATE_OK: { total_payments: 3, null_original_amounts: 0 }` (`payment.originalamount: numeric(12,2) nullable=NO`, `payment.bolivarexchange: numeric(12,4) nullable=NO`, `payment.paymentamount: numeric(10,2) nullable=NO`).
+    - **PR #9 abierto hacia `dev`** (sin auto-merge): https://github.com/freddybit/tamanaco-tennis-management/pull/9. Pendiente revisión y merge del usuario hacia `dev`.
+
+---
+
+## 2026-12-26 — [DESIGN-026] Merge PR #8, Cierre Gate 1 y Diseño Técnico + ADR-0005 de Pagos Multi-divisa (Pendiente Gate 2)
+- **Equipo / Fase**: Equipo 1 (Cierre Gate 1) y Equipo 2 — Diseño y Arquitectura (`team-2-design`)
+- **Rama / PR**: `feature/SPEC-026-multicurrency-payment-conversion` (creada desde `dev` `6b69a7d`, tras merge de **PR #8** `SPEC-023..025`)
+- **Spec / Diseño**: `docs/specs/SPEC-026-multicurrency-payment-entry-and-usd-conversion/{spec,design}.md`, `docs/adr/0005-multicurrency-payment-conversion-and-additive-migration.md`
+- **Cambios realizados**:
+  - **Git / PR #8**: mergeado PR #8 (`SPEC-023..025`) hacia `dev` (`6b69a7d`), sincronizado `dev` local y creada rama `feature/SPEC-026-multicurrency-payment-conversion`.
+  - **Gate 1 (`SPEC-026/spec.md`)**: aprobado con las 3 precisiones de contrato (`originalAmount` reemplaza `paymentAmount` en body vía `forbidNonWhitelisted`, tasa `1` fija/opcional en `USD` y `400` al cambiar `badge` a `VES`/`EUR` sin tasa en `PATCH`, `vesEquivalent` exacto desde `originalAmount` y evolución de columnas en CSV/Excel/PDF).
+  - **ADR-0005**: documentada la decisión de persistir `originalAmount NUMERIC(12,2) NOT NULL`, ampliar `bolivarExchange` a `NUMERIC(12,4) NOT NULL`, ejecutar conversión autoritativa en servidor con aritmética exacta `BigInt` (`roundHalfUpDiv`), mantener el libro mayor en `USD` y aplicar migración aditiva e idempotente sin `drop.sql`.
+  - **Diseño (`SPEC-026/design.md`)**: plan de migración `sql/apply-multicurrency-payments-update.sql` + `.agents/scripts/apply-multicurrency-payments-db.js` para Neon dev, entidad TypeORM, `roundRate`/`convertPaymentToUsd` en `money.util.ts`, DTOs, reglas de `PaymentsService`, actualización de exportaciones (`SPEC-023`) y estado de cuenta (`SPEC-024`), utilidad/formularios/previews en `AccountDetails`/`ManagePayments`/`PlayerSelfProfile` (presupuesto `account-details.css < 7.8 kB`) y matriz de pruebas mapeada a los 7 escenarios *Given/When/Then*.
+  - **Notion**: ficha `SPEC-026` (`TMN-31`) actualizada a `Pendiente Gate 2` con enlaces a `spec.md`, `design.md` y `ADR-0005`.
+- **Decisiones tomadas**: no modificar `sql/`, `api-tamanaco/` ni `front-tamanaco/` hasta recibir aprobación humana explícita de **Gate 2**.
+- **Verificación y SQA**: merge PR #8 confirmado en `dev` (`6b69a7d`); contratos contrastados contra `sql/create.sql`, `payment.entity.ts`, `money.util.ts`, `payments.service.ts`, `finance-mapper.util.ts`, `finances-export.service.ts`, `statement-export.service.ts`, `finances-accounts.service.ts`, `finance.model.ts` y tamaños actuales de CSS (`account-details.css` `7.37 kB`).
+- **Pendientes / Bloqueos**: **Esperando aprobación humana de Gate 2** para iniciar Equipo 3 (Implementación + Verificadores paralelos) ↔ Equipo 4 (SQA).
+
+---
+
 ## 2026-12-26 — [SPEC-023..025] Implementación, Verificación Paralela y SQA en Verde (Exportaciones y Estado de Cuenta Anti-IDOR)
 - **Equipo / Fase**: Equipo 3 (Implementación + Verificadores paralelos solo-lectura) y Equipo 4 (SQA Estático y Dinámico)
 - **Rama / PR**: `feature/SPEC-023-025-payments-exports-and-statement` (commits trazables desde `dev`: `9d18ed7`, `2bf0a4f`, `6caf2cd`, `68971cb`, `9b9ce81`; pendiente PR hacia `dev` — Gate 3)

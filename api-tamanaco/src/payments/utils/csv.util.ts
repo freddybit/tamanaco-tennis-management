@@ -1,6 +1,7 @@
 export interface CsvColumn<T> {
   header: string;
   type: 'text' | 'number' | 'date';
+  decimals?: number;
   value: (row: T) => string | number | null | undefined;
 }
 
@@ -39,7 +40,7 @@ function formatCell<T>(row: T, column: CsvColumn<T>): string {
     if (!Number.isFinite(num)) {
       return '';
     }
-    return num.toFixed(2);
+    return num.toFixed(column.decimals ?? 2);
   }
 
   const str = String(raw);
@@ -65,7 +66,7 @@ export function buildCsvBuffer<T>(
           .map((cell, idx) => {
             const col = columns[idx];
             if (col?.type === 'number' && cell !== '' && Number.isFinite(Number(cell))) {
-              return Number(cell).toFixed(2);
+              return Number(cell).toFixed(col.decimals ?? 2);
             }
             return escapeCsvField(sanitizeCsvText(cell));
           })

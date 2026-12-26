@@ -11,7 +11,7 @@ import {
   PaymentDetailDto,
   PlayerBriefDto,
 } from '../interfaces/finance.interfaces';
-import { fromCents, roundMoney, toCents } from './money.util';
+import { fromCents, roundMoney, roundRate, toCents } from './money.util';
 
 export function mapPlayerBrief(player?: Player | null): PlayerBriefDto {
   if (!player) {
@@ -134,7 +134,11 @@ export function mapChargeDetail(charge: Charge, includePlayer = false): ChargeDe
       charge_chargeKey: alloc.charge_chargeKey,
       paymentDate: alloc.payment?.paymentDate,
       badge: alloc.payment?.badge,
-      bolivarExchange: alloc.payment ? roundMoney(alloc.payment.bolivarExchange) : undefined,
+      originalAmount:
+        alloc.payment?.originalAmount != null
+          ? roundMoney(alloc.payment.originalAmount)
+          : undefined,
+      bolivarExchange: alloc.payment ? roundRate(alloc.payment.bolivarExchange) : undefined,
       paymentMethodName: alloc.payment?.paymentMethod?.typeMethod ?? null,
     }),
   );
@@ -189,16 +193,23 @@ export function mapPaymentDetail(payment: Payment, includePlayer = false): Payme
     };
   });
 
+  const paymentAmount = fromCents(paymentCents);
+  const originalAmount =
+    payment.originalAmount != null
+      ? roundMoney(payment.originalAmount)
+      : (payment.badge ?? '').toUpperCase() === 'VES'
+        ? (computeVesEquivalent(paymentAmount, payment.badge, payment.bolivarExchange) ??
+          paymentAmount)
+        : paymentAmount;
+  const bolivarExchange = roundRate(payment.bolivarExchange);
+
   return {
     paymentKey: payment.paymentKey,
-    paymentAmount: fromCents(paymentCents),
+    paymentAmount,
+    originalAmount,
     paymentDate: payment.paymentDate,
-    bolivarExchange: roundMoney(payment.bolivarExchange),
-    vesEquivalent: computeVesEquivalent(
-      fromCents(paymentCents),
-      payment.badge,
-      payment.bolivarExchange,
-    ),
+    bolivarExchange,
+    vesEquivalent: (payment.badge ?? '').toUpperCase() === 'VES' ? originalAmount : null,
     transmitter: payment.transmitter,
     receptor: payment.receptor,
     badge: payment.badge,

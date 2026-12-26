@@ -4,7 +4,7 @@
   <header class="page-header">
     <div>
       <h1>Historial Global de Pagos</h1>
-      <p class="subtitle">Consulta y filtra pagos registrados en USD con su divisa recibida y tasa de cambio.</p>
+      <p class="subtitle">Consulta y filtra pagos con su monto recibido en divisa original, tasa aplicada y monto contable en USD.</p>
     </div>
     <div class="header-actions">
       <button type="button" class="btn-secondary" [disabled]="isExporting()" (click)="exportFile('csv')">
@@ -67,9 +67,10 @@
           <tr>
             <th>Fecha</th>
             <th>Jugador</th>
-            <th>Monto (USD)</th>
+            <th>Monto Recibido</th>
             <th>Divisa</th>
             <th>Tasa</th>
+            <th>Monto Contable (USD)</th>
             <th>Método</th>
             <th>Imputado / A favor</th>
             <th>Emisor → Receptor</th>
@@ -87,14 +88,10 @@
                   {{ p.player?.fullName || ('Cuenta #' + p.account_accountKey) }}
                 </a>
               </td>
-              <td class="money">{{ p.paymentAmount | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
+              <td class="money">{{ formatOriginalCurrency(p.originalAmount, p.badge) }}</td>
               <td><span class="badge-pill">{{ p.badge }}</span></td>
-              <td>
-                {{ p.bolivarExchange }}
-                @if (p.badge === 'VES' && p.vesEquivalent != null) {
-                  <span class="ves-note">Bs. {{ p.vesEquivalent | number: '1.2-2' }}</span>
-                }
-              </td>
+              <td>{{ formatExchangeRate(p.bolivarExchange, p.badge) }}</td>
+              <td class="money">{{ p.paymentAmount | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
               <td>{{ p.paymentMethodName || '—' }}</td>
               <td>
                 {{ p.allocatedAmount | currency: 'USD' : 'symbol' : '1.2-2' }}
@@ -111,7 +108,7 @@
             </tr>
           } @empty {
             <tr>
-              <td [attr.colspan]="authService.hasPermission('payments:delete') ? 9 : 8" class="empty">
+              <td [attr.colspan]="authService.hasPermission('payments:delete') ? 10 : 9" class="empty">
                 No se encontraron pagos registrados.
               </td>
             </tr>
@@ -142,6 +139,14 @@
         </select>
       </label>
       <label>
+        Divisa recibida *
+        <select formControlName="badge" (change)="onBadgeChange()">
+          <option value="USD">USD — Dólar estadounidense</option>
+          <option value="VES">VES — Bolívar (Bs.)</option>
+          <option value="EUR">EUR — Euro (€)</option>
+        </select>
+      </label>
+      <label>
         Método de pago *
         <select formControlName="paymentMethod_payMetKey">
           @for (m of paymentMethods(); track m.payMetKey) {
@@ -150,24 +155,20 @@
         </select>
       </label>
       <label>
-        Monto (USD) *
-        <input type="number" step="0.01" min="0.01" formControlName="paymentAmount" />
+        {{ originalAmountLabel(selectedBadge) }}
+        <input type="number" step="0.01" min="0.01" formControlName="originalAmount" />
       </label>
       <label>
-        Divisa recibida *
-        <select formControlName="badge">
-          <option value="USD">USD</option>
-          <option value="VES">VES</option>
-          <option value="EUR">EUR</option>
-        </select>
+        {{ exchangeRateLabel(selectedBadge) }}
+        <input type="number" step="0.0001" min="0.0001" formControlName="bolivarExchange" />
       </label>
-      <label>
-        Tasa de cambio (Bs/USD) *
-        <input type="number" step="0.01" min="0.01" formControlName="bolivarExchange" />
-      </label>
-      @if (vesEquivalent !== null) {
+      @if (isConvertedAmountTooLow) {
+        <div class="modal-error span-2" role="alert">
+          El monto convertido a USD ({{ convertedUsdPreview | currency: 'USD' : 'symbol' : '1.2-2' }}) debe ser al menos $0.01.
+        </div>
+      } @else if (convertedUsdPreview !== null) {
         <div class="preview-banner">
-          Equivalente recibido en Bs: <strong>Bs. {{ vesEquivalent | number: '1.2-2' }}</strong>
+          Monto contable a registrar: <strong>{{ convertedUsdPreview | currency: 'USD' : 'symbol' : '1.2-2' }} USD</strong>
         </div>
       }
       <label>
@@ -184,7 +185,7 @@
       </label>
       <div class="form-actions">
         <button type="button" class="btn-secondary" (click)="closeCreateModal()">Cancelar</button>
-        <button type="submit" class="btn-primary" [disabled]="isSubmitting()">
+        <button type="submit" class="btn-primary" [disabled]="isSubmitting() || isConvertedAmountTooLow">
           {{ isSubmitting() ? 'Guardando...' : 'Guardar pago' }}
         </button>
       </div>

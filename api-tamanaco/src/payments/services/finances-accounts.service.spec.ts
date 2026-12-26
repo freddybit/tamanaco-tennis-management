@@ -264,8 +264,9 @@ describe('FinancesAccountsService (SPEC-016)', () => {
           {
             paymentKey: 1,
             paymentAmount: '15.00',
+            originalAmount: '787.50',
             paymentDate: new Date('2026-12-05T10:00:00Z'),
-            bolivarExchange: '52.50',
+            bolivarExchange: '52.5000',
             transmitter: 'Carlos',
             receptor: 'Club',
             badge: 'VES',
@@ -289,7 +290,11 @@ describe('FinancesAccountsService (SPEC-016)', () => {
     expect(stmt.movements[2].type).toBe('CHARGE_CANCELLED');
     expect(stmt.movements[2].debitUsd).toBe(0);
     expect(stmt.movements[2].originalChargeAmount).toBe(40);
+    expect(stmt.payments[0].originalAmount).toBe(787.5);
     expect(stmt.payments[0].vesEquivalent).toBe(787.5);
+    expect(stmt.movements[1].description).toBe(
+      'Pago recibido: Bs. 787.50 (VES · tasa 52.5000)',
+    );
   });
 
   it('SPEC-024: computes openingBalance and closingBalance for date range filter', async () => {

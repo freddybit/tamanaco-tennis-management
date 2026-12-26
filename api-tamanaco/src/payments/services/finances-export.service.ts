@@ -262,10 +262,10 @@ export class FinancesExportService {
         { header: 'Nro. Cuenta', type: 'text', value: (r) => r.accountNumber ?? r.account_accountKey },
         { header: 'Jugador', type: 'text', value: (r) => r.player?.fullName ?? '' },
         { header: 'Cédula', type: 'text', value: (r) => formatDocNumber(r) },
-        { header: 'Monto (USD)', type: 'number', value: (r) => r.paymentAmount },
-        { header: 'Divisa (badge)', type: 'text', value: (r) => r.badge },
-        { header: 'Tasa (Bs/USD)', type: 'number', value: (r) => r.bolivarExchange },
-        { header: 'Equivalente (Bs.)', type: 'number', value: (r) => r.vesEquivalent },
+        { header: 'Monto Recibido', type: 'number', value: (r) => r.originalAmount },
+        { header: 'Divisa', type: 'text', value: (r) => r.badge },
+        { header: 'Tasa', type: 'number', decimals: 4, value: (r) => r.bolivarExchange },
+        { header: 'Monto Contable (USD)', type: 'number', value: (r) => r.paymentAmount },
         { header: 'Método de Pago', type: 'text', value: (r) => r.paymentMethodName ?? '' },
         { header: 'Imputado (USD)', type: 'number', value: (r) => r.allocatedAmount },
         { header: 'Saldo a Favor (USD)', type: 'number', value: (r) => r.unallocatedAmount },
@@ -291,10 +291,10 @@ export class FinancesExportService {
       { header: 'Nro. Cuenta', key: 'accountNumber', width: 14 },
       { header: 'Jugador', key: 'playerName', width: 28 },
       { header: 'Cédula', key: 'docNumber', width: 15 },
-      { header: 'Monto (USD)', key: 'paymentAmount', width: 14 },
-      { header: 'Divisa (badge)', key: 'badge', width: 14 },
-      { header: 'Tasa (Bs/USD)', key: 'bolivarExchange', width: 14 },
-      { header: 'Equivalente (Bs.)', key: 'vesEquivalent', width: 17 },
+      { header: 'Monto Recibido', key: 'originalAmount', width: 16 },
+      { header: 'Divisa', key: 'badge', width: 10 },
+      { header: 'Tasa', key: 'bolivarExchange', width: 14 },
+      { header: 'Monto Contable (USD)', key: 'paymentAmount', width: 20 },
       { header: 'Método de Pago', key: 'method', width: 22 },
       { header: 'Imputado (USD)', key: 'allocatedAmount', width: 15 },
       { header: 'Saldo a Favor (USD)', key: 'unallocatedAmount', width: 18 },
@@ -326,10 +326,10 @@ export class FinancesExportService {
         accountNumber: r.accountNumber ?? r.account_accountKey,
         playerName: r.player?.fullName ?? '',
         docNumber: formatDocNumber(r),
-        paymentAmount: r.paymentAmount,
+        originalAmount: r.originalAmount,
         badge: r.badge,
         bolivarExchange: r.bolivarExchange,
-        vesEquivalent: r.vesEquivalent ?? '',
+        paymentAmount: r.paymentAmount,
         method: r.paymentMethodName ?? '',
         allocatedAmount: r.allocatedAmount,
         unallocatedAmount: r.unallocatedAmount,
@@ -354,9 +354,9 @@ export class FinancesExportService {
       }
     }
 
+    sheet.getColumn('originalAmount').numFmt = '#,##0.00';
+    sheet.getColumn('bolivarExchange').numFmt = '#,##0.0000';
     sheet.getColumn('paymentAmount').numFmt = '#,##0.00';
-    sheet.getColumn('bolivarExchange').numFmt = '#,##0.00';
-    sheet.getColumn('vesEquivalent').numFmt = '#,##0.00';
     sheet.getColumn('allocatedAmount').numFmt = '#,##0.00';
     sheet.getColumn('unallocatedAmount').numFmt = '#,##0.00';
     allocSheet.getColumn('amountApplied').numFmt = '#,##0.00';
