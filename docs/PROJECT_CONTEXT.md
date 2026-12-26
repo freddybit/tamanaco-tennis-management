@@ -8,7 +8,7 @@ Sistema integral de gestión de tenis para el Club Tamanaco: administración de 
 ## 2. Stack Tecnológico y Monorepo
 | Capa | Carpeta | Tecnología | Estado |
 | :--- | :--- | :--- | :--- |
-| **Base de Datos** | `sql/` | PostgreSQL (Neon en dev; Docker Postgres 16 para SQA test) | **39 tablas, 56 FKs**, pendiente aplicar delta de Torneos en Neon dev |
+| **Base de Datos** | `sql/` | PostgreSQL (Neon en dev; Docker Postgres 16 para SQA test) | **39 tablas, 56 FKs**, sincronizado con Neon |
 | **Backend API** | `api-tamanaco/` | NestJS 11 + TypeORM 1.1 + `pg` (`synchronize: false`) | **39/39 entidades** mapeadas y alineadas 1:1 con DDL |
 | **Frontend Web** | `front-tamanaco/` | Angular 21 (standalone, signals, SSR configurado, TanStack Table) | Operativo en features `auth`, `players`, `tournaments`, `finances` |
 | **Orquestación Agentes** | `.agents/` + `AGENTS.md` | 5 equipos SDLC + `run_workflow` (Python 3.13) + Notion/GitHub | Configurado |

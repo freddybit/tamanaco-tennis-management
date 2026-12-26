@@ -21,6 +21,22 @@
 
 ---
 
+## 2026-12-25 — [SPEC-019] Sincronización No Destructiva del Esquema de Torneos en Neon dev
+- **Equipo / Fase**: Equipo 5 / Ops — Sincronización de BD dev
+- **Rama / PR**: `fix/SPEC-019-neon-schema-sync` (desde `dev` `21b05ac`; pendiente PR hacia `dev`)
+- **Spec / Diseño**: `docs/specs/SPEC-019-tournaments-schema-inscriptions-and-finance-charges/design.md`
+- **Cambios realizados**:
+  - **BD (`sql/` + `.agents/scripts/`)**: creados [sql/apply-tournaments-update.sql](sql/apply-tournaments-update.sql) y [.agents/scripts/apply-tournaments-db.js](.agents/scripts/apply-tournaments-db.js) para aplicar de forma aditiva e idempotente (sin `drop.sql` ni pérdida de datos) el delta de `SPEC-019` (`Tournament.status/modality/defaultFee`, índices parciales de `Participation`, nuevas columnas de `TournamentStage`/`StageParticipation`/`Match`/`PlayerMatch`, tabla `TournamentStageLink`, reemplazo de `Charge_Participation_UQ` por `Charge_Participation_Account_UQ`, `PaymentMethod_TypeMethod_UQ`, `MatchStatus_StatusName_UQ`, checks y 5 FKs nuevas) más `sql/insert-match-statuses.sql` y `sql/insert-rbac.sql`.
+  - **Neon dev**: migración aplicada **2 veces** (idempotencia confirmada), conservando registros existentes (`tournament`: 2, `charge`: 1).
+- **Decisiones tomadas**: resolver el error `42703` (`column ...status does not exist` en `AccountRepository.findDetailById` al hacer join `charge → participation → tournament`) sincronizando el esquema Neon dev con el DDL oficial en vez de tocar datos o código.
+- **Verificación y SQA**:
+  - Neon dev tras migración (x2): **39 tablas, 56 FKs, 7 `matchstatus`, 26 `permission`** (`ADMIN`: 26, `STAFF`: 15, `PLAYER`: 3).
+  - `node .agents/scripts/verify-schema-sync.js`: **39/39 tablas, 39 drop tables, 56/56 FKs, 0 errores (`SCHEMA_SYNC_PASS`)**.
+  - Consulta SQL de verificación `Account → Charge → Participation → Tournament` (`accountkey = 1`) ejecutada sin errores (`QUERY_OK`).
+- **Pendientes / Bloqueos**: confirmar PR y merge de `fix/SPEC-019-neon-schema-sync` hacia `dev`.
+
+---
+
 ## 2026-12-25 — [SPEC-019..022] Implementación, Verificación Paralela y SQA en Verde (Módulo de Torneos)
 - **Equipo / Fase**: Equipo 3 (Implementación + Verificadores paralelos) y Equipo 4 (SQA estático y dinámico)
 - **Rama / PR**: `feature/SPEC-019-022-tournaments-engine` (8 commits desde `dev` `87455f6`: `816d62c`, `c96db4b`, `a9497c8`, `168881b`, `48f2f2c`, `98af3be`, `9586bca`, `53ac1ca`; pendiente PR hacia `dev` — Gate 3)
