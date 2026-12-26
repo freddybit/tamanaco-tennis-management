@@ -21,6 +21,32 @@
 
 ---
 
+## 2026-12-25 — [SPEC-019..022] Implementación, Verificación Paralela y SQA en Verde (Módulo de Torneos)
+- **Equipo / Fase**: Equipo 3 (Implementación + Verificadores paralelos) y Equipo 4 (SQA estático y dinámico)
+- **Rama / PR**: `feature/SPEC-019-022-tournaments-engine` (8 commits desde `dev` `87455f6`: `816d62c`, `c96db4b`, `a9497c8`, `168881b`, `48f2f2c`, `98af3be`, `9586bca`, `53ac1ca`; pendiente PR hacia `dev` — Gate 3)
+- **Spec / Diseño**: `docs/specs/SPEC-019-.../{spec,design}.md`, `docs/specs/SPEC-020-.../{spec,design}.md`, `docs/specs/SPEC-021-.../{spec,design}.md`, `docs/specs/SPEC-022-.../{spec,design}.md`, `docs/adr/0003-tournaments-dag-engine-and-bracket-architecture.md`
+- **Cambios realizados**:
+  - **BD (`sql/`)**: `sql/drop.sql`, `sql/create.sql`, `sql/alter.sql`, nuevo `sql/insert-match-statuses.sql` (7 estados de partido + `MatchStatus_StatusName_UQ`), `sql/insert-rbac.sql` (`tournaments:read_self` → **26 permisos**: `ADMIN`=26, `STAFF`=15, `PLAYER`=3), `.agents/scripts/init-test-db.js`. Esquema consolidado en **39 tablas, 56 FKs**, `Charge_Participation_Account_UQ` (soporte 50/50 en Dobles) e índices únicos parciales `Participation_TourPlayer_UQ` / `Participation_TourDouble_UQ`.
+  - **Backend (`api-tamanaco/`)**: `PaymentsModule` exporta `FinancesLedgerService` con soporte de Dobles en `ChargesService`/`AccountRepository`; `TournamentsModule` completo (`TournamentsController`/`Service`/`Repository`, `ParticipationsController`/`Service` con cargo automático 100% Singles / 50/50 centavo-exacto Dobles, lock `accountKey ASC` y alerta `PLAYER_DELINQUENT`, motor DAG `StagesController`/`StagesService`/`StageEngineService`/`SeedingService`/`TemplateGeneratorService`, `dag-validator.util.ts` DFS anti-ciclos, `bracket-generator.util.ts`, `MatchesController`/`MatchesService`, `StandingsService` con H2H y desempate manual, `ProgressionService` con guardas mismo-torneo/anti-autoenlace, `TournamentsSelfService` en `GET /tournaments/my-tournaments`, y `test/tournaments.e2e-spec.ts`).
+  - **Frontend (`front-tamanaco/`)**: `models/tournament.model.ts`, `utils/tournament-labels.util.ts`, `utils/bracket-layout.util.ts`, `services/tournaments.service.ts` ampliado, `ManageTournaments` (filtros + categoría + modal CRUD), `TournamentWorkspace` (`/backoffice/tournaments/:id`, `RenderMode.Client`, 4 pestañas), `InscriptionModal` (preview 50/50 + alerta `Moroso`), `StagePipelineMap` (DAG con flechas SVG), `GroupsBoard` (tablas, matriz cruzada Round-Robin, desempate manual y `effect` con `untracked`), `BracketTreeSvg` (zoom, conectores SVG, `readOnly`), `MatchResultModal` (sets, tie-break, `superTieBreak`, WO/retiro), `ReactiveFormsModule` en los 4 formularios principales, y pestaña **Mis Torneos** en solo lectura dentro de `PlayerSelfProfile`.
+  - **Notion**: fichas `TMN-4` y `SPEC-019..022` actualizadas a `Listo para Despliegue`.
+- **Decisiones tomadas**: resolver los hallazgos bloqueantes en 3 rondas de verificadores (`98af3be` para `RecordStatusMatch`, `pessimistic_write` separado de `relations`, rollback post-commit, payload `setKey`, reactividad `GroupsBoard` y orden de `playerStatus`; `9586bca` para 6 ítems Backend + 6 Frontend incluyendo formularios reactivos, flechas SVG DAG y matriz de grupos; `53ac1ca` para guardas mismo-torneo y anti-autoenlace en `stages.service.ts` y `progression.service.ts`).
+- **Verificación y SQA**:
+  - **Verificadores paralelos (`verify_implementation.py`)**: Ronda 3 finalizó `DB: PASS`, `Frontend: PASS` y el único hallazgo Backend quedó corregido y validado en `53ac1ca`.
+  - **SQA (`run_sqa_pipeline.py`) sobre `53ac1ca`**: **`overall_status: PASS`** (`static: PASS`, `dynamic: PASS`, `0` defectos):
+    - `verify-schema-sync.js`: **39/39 tablas, 39 drop tables, 56/56 FKs, 0 errores (`SCHEMA_SYNC_PASS`)**.
+    - `nest build`: exit 0 | `tsc -p tsconfig.app.json --noEmit`: exit 0 | `ng build --configuration production`: exit 0 (3 rutas prerenderizadas; warnings no bloqueantes de bundle inicial `760.03 kB` y estilos `>4kB`/`<8kB` en `groups-board` `4.74 kB`, `manage-tournaments` `4.29 kB`, `stage-pipeline-map` `4.33 kB`).
+    - Jest Backend: **`25/25` suites, `107/107` tests PASSED**.
+    - Vitest Frontend: **`16/16` suites, `40/40` tests PASSED** (confirmación dirigida 5/5 suites en el run de SQA).
+    - Seguridad: 0 secretos/`.env` en diff, 0 SQL sin parametrizar, 0 sinks XSS, 30 endpoints protegidos con `@RequirePermissions` + `ParseIntPipe`.
+- **Pendientes / Bloqueos**:
+  - **Docker Desktop offline localmente** (`localhost:5433` cerrado): no se ejecutó `init-test-db.js` ni `test/tournaments.e2e-spec.ts` contra PostgreSQL real en esta corrida.
+  - **Activación en Neon dev** (manual): aplicar delta DDL de Torneos (`Tournament`, `TournamentStage`, `TournamentStageLink`, `StageParticipation`, `Match`, `PlayerMatch`, `MatchStatus_StatusName_UQ`, `Charge_Participation_Account_UQ` e índices parciales de `Participation` — sin ejecutar `drop.sql`), correr `sql/insert-match-statuses.sql` y re-ejecutar `sql/insert-rbac.sql`.
+  - **Deuda técnica menor**: ver §6 de `docs/PROJECT_CONTEXT.md`.
+  - **Gate 3**: esperando confirmación del usuario para push, PR y merge de `feature/SPEC-019-022-tournaments-engine` hacia `dev`.
+
+---
+
 ## 2026-12-25 — [DESIGN-019..022] Diseño Técnico y ADR-0003 del Módulo de Torneos (Pendiente Gate 2)
 - **Equipo / Fase**: Equipo 2 — Diseño y Arquitectura (`team-2-design`)
 - **Rama / PR**: `dev` (documentación de diseño antes de Gate 2)
