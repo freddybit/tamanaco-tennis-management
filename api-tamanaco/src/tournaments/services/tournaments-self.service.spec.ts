@@ -40,7 +40,12 @@ describe('TournamentsSelfService (SPEC-021)', () => {
             tennisCategory: { categoryName: '1ra' },
           },
           player: null,
-          double: { playerDoubles: [] },
+          double: {
+            playerDoubles: [
+              { player: { firstName: 'Carlos', firstLastname: 'Mendoza' } },
+              { player: { firstName: 'Valentina', firstLastname: 'Herrera' } },
+            ],
+          },
         },
       ]),
     };
@@ -65,10 +70,11 @@ describe('TournamentsSelfService (SPEC-021)', () => {
     } as any);
 
     expect(qb.where).toHaveBeenCalledWith(
-      '(part.player_profileKey = :playerKey OR pd.player_profileKey = :playerKey)',
+      '(part.player_profileKey = :playerKey OR EXISTS (SELECT 1 FROM playerdouble pd_filter WHERE pd_filter.double_doublekey = part.double_doublekey AND pd_filter.player_profilekey = :playerKey))',
       { playerKey: 42 },
     );
     expect(views).toHaveLength(1);
     expect(views[0].tourKey).toBe(10);
+    expect(views[0].myLabel).toBe('Carlos Mendoza / Valentina Herrera');
   });
 });

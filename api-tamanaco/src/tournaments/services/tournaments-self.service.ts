@@ -29,7 +29,7 @@ export class TournamentsSelfService {
       .leftJoinAndSelect('double.playerDoubles', 'pd')
       .leftJoinAndSelect('pd.player', 'pdPlayer')
       .where(
-        '(part.player_profileKey = :playerKey OR pd.player_profileKey = :playerKey)',
+        `(part.player_profileKey = :playerKey OR EXISTS (SELECT 1 FROM playerdouble pd_filter WHERE pd_filter.double_doublekey = part.double_doublekey AND pd_filter.player_profilekey = :playerKey))`,
         { playerKey: user.playerKey },
       )
       .orderBy('tournament.startDate', 'DESC')

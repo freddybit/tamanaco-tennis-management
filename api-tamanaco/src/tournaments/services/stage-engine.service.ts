@@ -415,7 +415,11 @@ export class StageEngineService {
       }
 
       stage.status = stage.controlMode === 'SEMI_MANUAL' ? 'DRAFT' : 'READY';
-      await queryRunner.manager.save(TournamentStage, stage);
+      await queryRunner.manager.update(
+        TournamentStage,
+        { tournamentStageKey: stage.tournamentStageKey },
+        { status: stage.status },
+      );
 
       await queryRunner.commitTransaction();
 
@@ -455,12 +459,20 @@ export class StageEngineService {
       if (!stage) throw new NotFoundException(`Fase #${stageKey} no encontrada`);
 
       stage.status = 'READY';
-      await queryRunner.manager.save(TournamentStage, stage);
+      await queryRunner.manager.update(
+        TournamentStage,
+        { tournamentStageKey: stage.tournamentStageKey },
+        { status: 'READY' },
+      );
 
       for (const sub of stage.SubStages ?? []) {
         if (sub.status === 'DRAFT') {
           sub.status = 'READY';
-          await queryRunner.manager.save(TournamentStage, sub);
+          await queryRunner.manager.update(
+            TournamentStage,
+            { tournamentStageKey: sub.tournamentStageKey },
+            { status: 'READY' },
+          );
         }
       }
 

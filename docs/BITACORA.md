@@ -28,11 +28,17 @@
 - **Cambios realizados**:
   - **BD (`sql/` + `.agents/scripts/`)**: creados [sql/apply-tournaments-update.sql](sql/apply-tournaments-update.sql) y [.agents/scripts/apply-tournaments-db.js](.agents/scripts/apply-tournaments-db.js) para aplicar de forma aditiva e idempotente (sin `drop.sql` ni pérdida de datos) el delta de `SPEC-019` (`Tournament.status/modality/defaultFee`, índices parciales de `Participation`, nuevas columnas de `TournamentStage`/`StageParticipation`/`Match`/`PlayerMatch`, tabla `TournamentStageLink`, reemplazo de `Charge_Participation_UQ` por `Charge_Participation_Account_UQ`, `PaymentMethod_TypeMethod_UQ`, `MatchStatus_StatusName_UQ`, checks y 5 FKs nuevas) más `sql/insert-match-statuses.sql` y `sql/insert-rbac.sql`.
   - **Neon dev**: migración aplicada **2 veces** (idempotencia confirmada), conservando registros existentes (`tournament`: 2, `charge`: 1).
-- **Decisiones tomadas**: resolver el error `42703` (`column ...status does not exist` en `AccountRepository.findDetailById` al hacer join `charge → participation → tournament`) sincronizando el esquema Neon dev con el DDL oficial en vez de tocar datos o código.
+  - **Backend (`api-tamanaco/`)**: corregidos 2 bugs de ejecución en vivo detectados al poblar datos demo:
+    1. `StageEngineService.generate()` y `confirmStage()` ahora usan `queryRunner.manager.update(...)` para `status` en lugar de `save(stage)` con `SubStages` obsoletos, evitando que TypeORM `cascade: true` ponga `tournamentstage_tournamentstagekey = NULL` en `Grupo A`/`Grupo B`.
+    2. `TournamentsSelfService.getMyTournaments()` ahora filtra parejas de Dobles con subquery `EXISTS` sobre `playerdouble` para devolver la pareja completa en `myLabel` (`"Carlos Mendoza / Valentina Herrera"`).
+  - **Datos demo (Neon dev)**: script local idempotente `.agents/scripts/seed-tournaments-demo.js` (no versionado) creó 5 jugadores adicionales (incl. `Diego Navarro` con cargo real de `$80.00` y límite `$50.00` → `Moroso`) y dejó 5 torneos listos para pruebas (`GROUPS_TO_KNOCKOUT`, `SINGLE_ELIMINATION` con 2 BYEs, `DOUBLES` `$45.01` split `$22.51/$22.50`, `DOUBLE_ELIMINATION` y `SWISS`).
+- **Decisiones tomadas**: resolver el error `42703` (`column ...status does not exist` en `AccountRepository.findDetailById` al hacer join `charge → participation → tournament`) sincronizando el esquema Neon dev con el DDL oficial, y corregir ambos bugs de TypeORM con pruebas de regresión.
 - **Verificación y SQA**:
   - Neon dev tras migración (x2): **39 tablas, 56 FKs, 7 `matchstatus`, 26 `permission`** (`ADMIN`: 26, `STAFF`: 15, `PLAYER`: 3).
   - `node .agents/scripts/verify-schema-sync.js`: **39/39 tablas, 39 drop tables, 56/56 FKs, 0 errores (`SCHEMA_SYNC_PASS`)**.
   - Consulta SQL de verificación `Account → Charge → Participation → Tournament` (`accountkey = 1`) ejecutada sin errores (`QUERY_OK`).
+  - `nest build`: exit 0 | Jest Backend: **`25/25` suites, `107/107` tests PASSED**.
+  - Verificación en vivo sobre Neon: Torneo `#1` regenerado con `Grupo A` y `Grupo B` conservando `parentStageKey = 1` (`10/12` partidos jugados, líderes `Carlos Mendoza` y `Sebastián Vargas` con `9 pts`), y `getMyTournaments()` de Carlos Mendoza devuelve `3` torneos con etiqueta completa `"Carlos Mendoza / Valentina Herrera"` en Dobles.
 - **Pendientes / Bloqueos**: confirmar PR y merge de `fix/SPEC-019-neon-schema-sync` hacia `dev`.
 
 ---
