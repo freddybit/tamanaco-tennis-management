@@ -1,4 +1,8 @@
-import type { ChargeDetail, ChargeStatus } from '../../../shared/models/finance.model';
+import type {
+  AccountMovement,
+  ChargeDetail,
+  ChargeStatus,
+} from '../../../shared/models/finance.model';
 
 export function chargeStatusLabel(status: ChargeStatus | string): string {
   switch (status) {
@@ -12,6 +16,26 @@ export function chargeStatusLabel(status: ChargeStatus | string): string {
       return 'Anulado';
     default:
       return status;
+  }
+}
+
+export function chargeOriginLabel(
+  charge: Pick<ChargeDetail, 'origin' | 'originLabel'>,
+): string {
+  if (charge.originLabel?.trim()) return charge.originLabel;
+  return charge.origin === 'product' ? 'Producto' : 'Inscripción';
+}
+
+export function movementTypeLabel(type: AccountMovement['type']): string {
+  switch (type) {
+    case 'CHARGE':
+      return 'Cargo';
+    case 'PAYMENT':
+      return 'Pago';
+    case 'CHARGE_CANCELLED':
+      return 'Cargo Anulado';
+    default:
+      return type;
   }
 }
 

@@ -39,7 +39,7 @@ export class AccountRepository {
         },
         charges: {
           product: true,
-          participation: { tournament: true },
+          participation: { tournament: true, double: true },
           paymentAllocations: {
             payment: { paymentMethod: true },
           },
@@ -68,7 +68,7 @@ export class AccountRepository {
         },
         charges: {
           product: true,
-          participation: { tournament: true },
+          participation: { tournament: true, double: true },
           paymentAllocations: {
             payment: { paymentMethod: true },
           },

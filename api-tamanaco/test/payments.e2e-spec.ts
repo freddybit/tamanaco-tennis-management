@@ -276,4 +276,138 @@ describe('Payments & Finances API (e2e - SPEC-016 & SPEC-017)', () => {
     expect(delChargeB.body.accountBalance).toBe(0);
     expect(delChargeB.body.delinquencyStatus).toBe('Al día');
   });
+
+  it('SPEC-023 & SPEC-024: exports CSV/XLSX/PDF and enforces strict anti-IDOR between PLAYER A and PLAYER B', async () => {
+    const suffixB = Date.now() + 1;
+    const playerBEmail = `fin.playerb.${suffixB}@tamanaco.test`;
+    const playerBDoc = `29${String(suffixB).slice(-6)}`;
+
+    const playerBRes = await request(app.getHttpServer())
+      .post('/players')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        firstName: 'Novak',
+        firstLastname: 'Segundo',
+        sex: 'M',
+        place_placeKey: 2,
+        emails: [{ address: playerBEmail }],
+        identityDocuments: { type: 'V', docNumber: playerBDoc },
+      })
+      .expect(201);
+    const playerBKey = playerBRes.body.profileKey as number;
+    const accountBKey = playerBRes.body.account.accountKey as number;
+
+    try {
+      await request(app.getHttpServer())
+        .post('/accounts/profiles')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ playerKey: playerBKey, password: 'PlayerPass123!' })
+        .expect(201);
+
+      // Seed charges/payments on Player A and Player B
+      await request(app.getHttpServer())
+        .post('/charges')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ account_accountKey: accountKey, product_productKey: productKey, chargeAmount: 25 })
+        .expect(201);
+
+      await request(app.getHttpServer())
+        .post('/charges')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ account_accountKey: accountBKey, product_productKey: productKey, chargeAmount: 45 })
+        .expect(201);
+
+      await request(app.getHttpServer())
+        .post('/payments')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          account_accountKey: accountKey,
+          paymentMethod_payMetKey: zelleMethodKey,
+          paymentAmount: 20,
+          bolivarExchange: 52.5,
+          badge: 'VES',
+          transmitter: '=CMD|calc',
+          receptor: 'Club Tamanaco',
+        })
+        .expect(201);
+
+      // Backoffice exports (ADMIN & STAFF allowed)
+      const chargesCsv = await request(app.getHttpServer())
+        .get(`/charges/export?format=csv&accountKey=${accountKey}`)
+        .set('Authorization', `Bearer ${staffToken}`)
+        .expect(200);
+      expect(chargesCsv.headers['cache-control']).toBe('no-store');
+      expect(chargesCsv.text.startsWith('\uFEFF')).toBe(true);
+
+      const paymentsCsv = await request(app.getHttpServer())
+        .get(`/payments/export?format=csv&accountKey=${accountKey}&badge=VES`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+      expect(paymentsCsv.text).toContain("'=CMD|calc");
+      expect(paymentsCsv.text).toContain('1050.00');
+
+      await request(app.getHttpServer())
+        .get('/payments/export?format=xlsx')
+        .set('Authorization', `Bearer ${staffToken}`)
+        .expect(200);
+
+      // PLAYER A own statement JSON/CSV/PDF (strictly isolated)
+      const ownStmt = await request(app.getHttpServer())
+        .get('/finances/my-account/statement')
+        .set('Authorization', `Bearer ${playerToken}`)
+        .expect(200);
+      expect(ownStmt.body.player.profileKey).toBe(playerKey);
+      expect(JSON.stringify(ownStmt.body)).not.toContain('Novak');
+
+      const ownCsv = await request(app.getHttpServer())
+        .get('/finances/my-account/statement/export?format=csv')
+        .set('Authorization', `Bearer ${playerToken}`)
+        .expect(200);
+      expect(ownCsv.text.startsWith('\uFEFF')).toBe(true);
+
+      await request(app.getHttpServer())
+        .get('/finances/my-account/statement/export?format=pdf')
+        .set('Authorization', `Bearer ${playerToken}`)
+        .expect(200);
+
+      // Anti-IDOR: query injection rejected with 400
+      await request(app.getHttpServer())
+        .get(`/finances/my-account/statement?playerKey=${playerBKey}`)
+        .set('Authorization', `Bearer ${playerToken}`)
+        .expect(400);
+      await request(app.getHttpServer())
+        .get(`/finances/my-account/statement/export?format=csv&accountKey=${accountBKey}`)
+        .set('Authorization', `Bearer ${playerToken}`)
+        .expect(400);
+
+      // Anti-IDOR: all admin & Player B endpoints blocked with 403
+      const forbiddenPaths = [
+        '/finances/summary',
+        '/finances/accounts',
+        `/finances/accounts/${accountBKey}`,
+        `/finances/accounts/${accountBKey}/statement/export?format=pdf`,
+        `/finances/accounts/player/${playerBKey}`,
+        `/charges?accountKey=${accountBKey}`,
+        '/charges/export?format=csv',
+        `/payments?accountKey=${accountBKey}`,
+        '/payments/export?format=xlsx',
+      ];
+      for (const path of forbiddenPaths) {
+        await request(app.getHttpServer())
+          .get(path)
+          .set('Authorization', `Bearer ${playerToken}`)
+          .expect(403);
+      }
+
+      // ADMIN without linked player -> 404 on my-account/statement
+      await request(app.getHttpServer())
+        .get('/finances/my-account/statement')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(404);
+    } finally {
+      await request(app.getHttpServer())
+        .delete(`/players/${playerBKey}`)
+        .set('Authorization', `Bearer ${adminToken}`);
+    }
+  });
 });

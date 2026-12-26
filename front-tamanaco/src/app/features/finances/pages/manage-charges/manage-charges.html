@@ -1,0 +1,137 @@
+<article class="charges-page">
+  <app-finances-nav />
+
+  <header class="page-header">
+    <div>
+      <h1>Historial Global de Cargos</h1>
+      <p class="subtitle">Consulta, filtra y exporta cargos por producto, Torneo Singles o Torneo Dobles (50/50).</p>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="btn-secondary" [disabled]="isExporting()" (click)="exportFile('csv')">
+        {{ isExporting() ? 'Exportando...' : 'Exportar CSV' }}
+      </button>
+      <button type="button" class="btn-primary" [disabled]="isExporting()" (click)="exportFile('xlsx')">
+        {{ isExporting() ? 'Exportando...' : 'Exportar Excel' }}
+      </button>
+    </div>
+  </header>
+
+  @if (exportError()) {
+    <section class="error-banner" role="alert">{{ exportError() }}</section>
+  }
+  @if (errorMessage()) {
+    <section class="error-banner" role="alert">{{ errorMessage() }}</section>
+  }
+
+  <section class="summary-grid" aria-label="Resumen de cargos filtrados">
+    <div class="kpi-card">
+      <span class="label">Cargos listados</span>
+      <strong>{{ summary().totalCount }}</strong>
+      @if (summary().cancelledCount > 0) {
+        <span class="meta">({{ summary().cancelledCount }} anulados excluidos del neto)</span>
+      }
+    </div>
+    <div class="kpi-card">
+      <span class="label">Facturado neto (USD)</span>
+      <strong>{{ summary().activeAmount | currency: 'USD' : 'symbol' : '1.2-2' }}</strong>
+    </div>
+    <div class="kpi-card">
+      <span class="label">Abonado neto (USD)</span>
+      <strong class="positive">{{ summary().activePaid | currency: 'USD' : 'symbol' : '1.2-2' }}</strong>
+    </div>
+    <div class="kpi-card">
+      <span class="label">Restante neto (USD)</span>
+      <strong class="negative">{{ summary().activeRemaining | currency: 'USD' : 'symbol' : '1.2-2' }}</strong>
+    </div>
+  </section>
+
+  <section class="filters-card">
+    <form [formGroup]="filterForm" (ngSubmit)="applyFilters()" class="filters-form">
+      <select formControlName="accountKey" aria-label="Filtrar por jugador">
+        <option value="">Todos los jugadores</option>
+        @for (acc of accounts(); track acc.accountKey) {
+          <option [value]="acc.accountKey">#{{ acc.accountNumber }} — {{ acc.player.fullName }}</option>
+        }
+      </select>
+      <select formControlName="chargeStatus" aria-label="Filtrar por estado">
+        <option value="">Todos los estados</option>
+        <option value="PENDING">Pendiente</option>
+        <option value="PARTIAL">Abonado</option>
+        <option value="PAID">Pagado</option>
+        <option value="CANCELLED">Anulado</option>
+      </select>
+      <select formControlName="origin" aria-label="Filtrar por origen">
+        <option value="">Todos los orígenes</option>
+        <option value="product">Producto</option>
+        <option value="singles">Torneo Singles</option>
+        <option value="doubles">Torneo Dobles (50/50)</option>
+      </select>
+      <input type="date" formControlName="fromDate" aria-label="Desde fecha" />
+      <input type="date" formControlName="toDate" aria-label="Hasta fecha" />
+      <button type="submit" class="btn-secondary">Filtrar</button>
+      <button type="button" class="btn-secondary" (click)="resetFilters()">Limpiar</button>
+    </form>
+  </section>
+
+  @if (isLoading()) {
+    <section class="state-card">Cargando cargos...</section>
+  } @else {
+    <section class="table-card">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Jugador</th>
+            <th>Origen</th>
+            <th>Concepto</th>
+            <th>Monto (USD)</th>
+            <th>Abonado</th>
+            <th>Restante</th>
+            <th>Estado</th>
+            <th>Imputaciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (ch of charges(); track ch.chargeKey) {
+            <tr [class.row-cancelled]="ch.chargeStatus === 'CANCELLED'">
+              <td>{{ ch.chargeDate | date: 'dd/MM/yyyy' }}</td>
+              <td>
+                <a [routerLink]="['/backoffice/finances/accounts', ch.account_accountKey]" class="player-link">
+                  {{ ch.player?.fullName || ('Cuenta #' + ch.account_accountKey) }}
+                </a>
+                <div class="alloc-chip">#{{ ch.accountNumber || ch.account_accountKey }}</div>
+              </td>
+              <td>
+                <span class="origin-pill origin-{{ ch.originType || ch.origin }}">
+                  {{ chargeOriginLabel(ch) }}
+                </span>
+              </td>
+              <td>{{ ch.description }}</td>
+              <td class="money">{{ ch.chargeAmount | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
+              <td class="money">{{ ch.paidAmount | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
+              <td class="money">{{ ch.balanceRemaining | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
+              <td>
+                <span class="charge-badge charge-{{ ch.chargeStatus }}">
+                  {{ chargeStatusLabel(ch.chargeStatus) }}
+                </span>
+              </td>
+              <td>
+                @for (a of ch.allocations; track a.paymentAllocationKey) {
+                  <div class="alloc-chip">
+                    Pago #{{ a.payment_paymentKey }}: {{ a.amountApplied | currency: 'USD' : 'symbol' : '1.2-2' }}
+                  </div>
+                } @empty {
+                  <span class="muted">—</span>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="9" class="empty">No se encontraron cargos con los filtros seleccionados.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+  }
+</article>

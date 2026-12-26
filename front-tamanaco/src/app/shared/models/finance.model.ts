@@ -1,6 +1,8 @@
 export type AccountStatus = 'ACTIVE' | 'SUSPENDED' | 'CLOSED';
 export type DelinquencyStatus = 'Al día' | 'Moroso';
 export type ChargeStatus = 'PENDING' | 'PARTIAL' | 'PAID' | 'CANCELLED';
+export type ChargeOriginType = 'product' | 'tournament_singles' | 'tournament_doubles';
+export type ChargeOriginFilter = 'product' | 'participation' | 'singles' | 'doubles';
 export type CurrencyBadge = 'USD' | 'VES' | 'EUR';
 
 export interface ProductItem {
@@ -57,8 +59,12 @@ export interface ChargeDetail {
   participation_parKey: number | null;
   account_accountKey: number;
   origin: 'product' | 'participation';
+  originType?: ChargeOriginType;
+  originLabel?: string;
+  isDoublesSplit?: boolean;
   description: string;
   productBasePrice?: number | null;
+  accountNumber?: number;
   allocations: PaymentAllocationSummary[];
   player?: PlayerBrief;
 }
@@ -68,12 +74,14 @@ export interface PaymentDetail {
   paymentAmount: number;
   paymentDate: string;
   bolivarExchange: number;
+  vesEquivalent?: number | null;
   transmitter: string;
   receptor: string;
   badge: CurrencyBadge | string;
   paymentMethod_payMetKey: number;
   paymentMethodName: string | null;
   account_accountKey: number;
+  accountNumber?: number;
   allocatedAmount: number;
   unallocatedAmount: number;
   allocations: PaymentAllocationSummary[];
@@ -138,6 +146,62 @@ export interface PlayerSelfAccount {
   pendingCharges: ChargeDetail[];
   completedCharges: ChargeDetail[];
   payments: PaymentDetail[];
+}
+
+export interface AccountMovement {
+  date: string;
+  type: 'CHARGE' | 'PAYMENT' | 'CHARGE_CANCELLED';
+  reference: string;
+  description: string;
+  originLabel: string;
+  debitUsd: number;
+  creditUsd: number;
+  originalChargeAmount?: number;
+  runningBalance: number;
+  status: string;
+}
+
+export interface StatementPeriodSummary {
+  fromDate: string | null;
+  toDate: string | null;
+  openingBalance: number;
+  closingBalance: number;
+  totalChargesInPeriod: number;
+  totalPaymentsInPeriod: number;
+  cancelledChargesCount: number;
+}
+
+export interface PlayerAccountStatement {
+  generatedAt: string;
+  account: AccountSummary;
+  player: PlayerBrief;
+  delinquencyStatus: DelinquencyStatus;
+  totalPending: number;
+  period: StatementPeriodSummary;
+  charges: ChargeDetail[];
+  payments: PaymentDetail[];
+  movements: AccountMovement[];
+}
+
+export interface ChargeFilterParams {
+  accountKey?: number;
+  chargeStatus?: ChargeStatus | '';
+  origin?: ChargeOriginFilter | '';
+  fromDate?: string;
+  toDate?: string;
+}
+
+export interface PaymentFilterParams {
+  accountKey?: number;
+  paymentMethodKey?: number;
+  badge?: CurrencyBadge | '';
+  fromDate?: string;
+  toDate?: string;
+}
+
+export interface StatementFilterParams {
+  fromDate?: string;
+  toDate?: string;
 }
 
 export interface AvailableParticipation {

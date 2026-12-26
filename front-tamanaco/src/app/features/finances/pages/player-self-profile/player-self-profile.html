@@ -1,18 +1,18 @@
 <main class="self-profile-page">
   <header class="profile-hero">
     <div class="hero-identity">
-      <div class="avatar">{{ getInitials(accountData()?.player?.fullName || authService.displayName()) }}</div>
+      <div class="avatar">{{ getInitials(statement()?.player?.fullName || authService.displayName()) }}</div>
       <div>
         <p class="eyebrow">Club Tamanaco · Mi Perfil de Jugador</p>
-        <h1>{{ accountData()?.player?.fullName || authService.displayName() }}</h1>
-        @if (accountData()?.player?.docNumber) {
-          <p class="doc">{{ accountData()?.player?.docType }}-{{ accountData()?.player?.docNumber }}</p>
+        <h1>{{ statement()?.player?.fullName || authService.displayName() }}</h1>
+        @if (statement()?.player?.docNumber) {
+          <p class="doc">{{ statement()?.player?.docType }}-{{ statement()?.player?.docNumber }}</p>
         }
       </div>
     </div>
 
     <div class="header-actions">
-      @if (accountData(); as data) {
+      @if (statement(); as data) {
         <span
           class="status-pill"
           [class.pill-delinquent]="data.delinquencyStatus === 'Moroso'"
@@ -28,13 +28,13 @@
   @if (errorMessage()) {
     <section class="error-banner" role="alert">
       <p>{{ errorMessage() }}</p>
-      <button type="button" class="btn-retry" (click)="loadMyAccount()">Reintentar</button>
+      <button type="button" class="btn-retry" (click)="loadStatement()">Reintentar</button>
     </section>
   }
 
   @if (isLoading()) {
-    <section class="state-card">Cargando tus cargos y estado de cuenta...</section>
-  } @else if (accountData(); as data) {
+    <section class="state-card">Cargando tu estado de cuenta...</section>
+  } @else if (statement(); as data) {
     <section
       class="health-banner"
       [class.health-ok]="data.delinquencyStatus === 'Al día'"
@@ -68,26 +68,106 @@
         <span class="label">Límite de Crédito</span>
         <strong>{{ data.account.creditLimit | currency: 'USD' : 'symbol' : '1.2-2' }}</strong>
       </div>
+      <div class="kpi-card">
+        <span class="label">Crédito Disponible</span>
+        <strong>{{ data.account.availableCredit | currency: 'USD' : 'symbol' : '1.2-2' }}</strong>
+      </div>
     </section>
 
+    <section class="toolbar-card" aria-label="Filtros y descargas">
+      <form [formGroup]="dateFilterForm" (ngSubmit)="applyDateFilters()" class="date-filter-form">
+        <input type="date" formControlName="fromDate" aria-label="Desde fecha" />
+        <input type="date" formControlName="toDate" aria-label="Hasta fecha" />
+        <button type="submit" class="btn-outline">Aplicar</button>
+        <button type="button" class="btn-outline" (click)="clearDateFilters()">Limpiar</button>
+      </form>
+      <div class="export-actions">
+        <button type="button" class="btn-download-primary" [disabled]="isExporting()" (click)="downloadStatement('pdf')">
+          {{ isExporting() ? 'Generando...' : 'Descargar PDF' }}
+        </button>
+        <button type="button" class="btn-outline" [disabled]="isExporting()" (click)="downloadStatement('csv')">
+          Descargar CSV
+        </button>
+      </div>
+    </section>
+
+    @if (hasDateFilter()) {
+      <section class="period-strip" aria-label="Resumen del período">
+        <span>Saldo inicial: <strong>{{ data.period.openingBalance | currency: 'USD' : 'symbol' : '1.2-2' }}</strong></span>
+        <span>Cargos período: <strong>{{ data.period.totalChargesInPeriod | currency: 'USD' : 'symbol' : '1.2-2' }}</strong></span>
+        <span>Pagos período: <strong>{{ data.period.totalPaymentsInPeriod | currency: 'USD' : 'symbol' : '1.2-2' }}</strong></span>
+        <span>Saldo cierre: <strong>{{ data.period.closingBalance | currency: 'USD' : 'symbol' : '1.2-2' }}</strong></span>
+      </section>
+    }
+
     <div class="tabs" role="tablist">
-      <button type="button" role="tab" [class.active]="activeTab() === 'pending'" (click)="activeTab.set('pending')">
-        Cargos Pendientes ({{ data.pendingCharges.length }})
+      <button type="button" role="tab" [class.active]="activeTab() === 'movements'" (click)="activeTab.set('movements')">
+        Movimientos ({{ data.movements.length }})
       </button>
-      <button type="button" role="tab" [class.active]="activeTab() === 'completed'" (click)="activeTab.set('completed')">
-        Cargos Completados ({{ data.completedCharges.length }})
+      <button type="button" role="tab" [class.active]="activeTab() === 'charges'" (click)="activeTab.set('charges')">
+        Cargos ({{ data.charges.length }})
+      </button>
+      <button type="button" role="tab" [class.active]="activeTab() === 'payments'" (click)="activeTab.set('payments')">
+        Pagos aplicados ({{ data.payments.length }})
       </button>
       <button type="button" role="tab" [class.active]="activeTab() === 'tournaments'" (click)="openTournamentsTab()">
         Mis Torneos
       </button>
     </div>
 
-    @if (activeTab() === 'pending') {
-      <section class="table-card" aria-label="Cargos pendientes">
+    @if (activeTab() === 'movements') {
+      <section class="table-card" aria-label="Movimientos cronológicos">
         <table class="data-table">
           <thead>
             <tr>
               <th>Fecha</th>
+              <th>Tipo / Ref.</th>
+              <th>Concepto</th>
+              <th>Origen / Método</th>
+              <th>Débito (USD)</th>
+              <th>Crédito (USD)</th>
+              <th>Saldo Corrido</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (m of data.movements; track m.reference + '-' + m.date) {
+              <tr [class.row-cancelled]="m.type === 'CHARGE_CANCELLED'">
+                <td>{{ m.date | date: 'dd/MM/yyyy' }}</td>
+                <td><strong>{{ movementTypeLabel(m.type) }}</strong><div class="alloc-line">{{ m.reference }}</div></td>
+                <td>
+                  {{ m.description }}
+                  @if (m.type === 'CHARGE_CANCELLED') {
+                    <div class="alloc-line">(Anulado · Ref. {{ m.originalChargeAmount | currency: 'USD' : 'symbol' : '1.2-2' }} — no afecta saldo)</div>
+                  }
+                </td>
+                <td>{{ m.originLabel }}</td>
+                <td class="money">{{ m.debitUsd > 0 ? (m.debitUsd | currency: 'USD' : 'symbol' : '1.2-2') : '—' }}</td>
+                <td class="money positive">{{ m.creditUsd > 0 ? (m.creditUsd | currency: 'USD' : 'symbol' : '1.2-2') : '—' }}</td>
+                <td class="money" [class.negative]="m.runningBalance < 0" [class.positive]="m.runningBalance > 0">
+                  {{ m.runningBalance | currency: 'USD' : 'symbol' : '1.2-2' }}
+                </td>
+                <td><span class="charge-badge" [class.charge-CANCELLED]="m.type === 'CHARGE_CANCELLED'" [class.charge-PAID]="m.type === 'PAYMENT'">{{ m.status }}</span></td>
+              </tr>
+            } @empty {
+              <tr><td colspan="8" class="empty">No registras movimientos en el período seleccionado.</td></tr>
+            }
+          </tbody>
+        </table>
+      </section>
+    } @else if (activeTab() === 'charges') {
+      <div class="subfilter-bar" role="group" aria-label="Filtrar cargos por estado">
+        <button type="button" [class.active]="chargeFilter() === 'ALL'" (click)="chargeFilter.set('ALL')">Todos</button>
+        <button type="button" [class.active]="chargeFilter() === 'PENDING'" (click)="chargeFilter.set('PENDING')">Pendientes</button>
+        <button type="button" [class.active]="chargeFilter() === 'PAID'" (click)="chargeFilter.set('PAID')">Pagados</button>
+        <button type="button" [class.active]="chargeFilter() === 'CANCELLED'" (click)="chargeFilter.set('CANCELLED')">Anulados</button>
+      </div>
+      <section class="table-card" aria-label="Mis cargos">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Origen</th>
               <th>Concepto</th>
               <th>Monto (USD)</th>
               <th>Abonado</th>
@@ -96,65 +176,63 @@
             </tr>
           </thead>
           <tbody>
-            @for (ch of data.pendingCharges; track ch.chargeKey) {
-              <tr>
+            @for (ch of filteredCharges(); track ch.chargeKey) {
+              <tr [class.row-cancelled]="ch.chargeStatus === 'CANCELLED'">
                 <td>{{ ch.chargeDate | date: 'dd/MM/yyyy' }}</td>
+                <td>{{ chargeOriginLabel(ch) }}</td>
                 <td>
                   <strong>{{ ch.description }}</strong>
                   @if (ch.chargeStatus === 'PARTIAL') {
-                    <div class="progress-track">
-                      <div class="progress-fill" [style.width.%]="chargeProgressPercent(ch)"></div>
-                    </div>
+                    <div class="progress-track"><div class="progress-fill" [style.width.%]="chargeProgressPercent(ch)"></div></div>
                   }
                 </td>
                 <td class="money">{{ ch.chargeAmount | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
                 <td class="money">{{ ch.paidAmount | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
-                <td class="money negative">{{ ch.balanceRemaining | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
+                <td class="money" [class.negative]="ch.balanceRemaining > 0">{{ ch.balanceRemaining | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
                 <td><span class="charge-badge charge-{{ ch.chargeStatus }}">{{ chargeStatusLabel(ch.chargeStatus) }}</span></td>
               </tr>
             } @empty {
-              <tr>
-                <td colspan="6" class="empty">¡Excelente! No tienes cargos pendientes por pagar.</td>
-              </tr>
+              <tr><td colspan="7" class="empty">No hay cargos para el filtro seleccionado.</td></tr>
             }
           </tbody>
         </table>
       </section>
-    } @else if (activeTab() === 'completed') {
-      <section class="table-card" aria-label="Cargos completados">
+    } @else if (activeTab() === 'payments') {
+      <section class="table-card" aria-label="Pagos aplicados">
         <table class="data-table">
           <thead>
             <tr>
               <th>Fecha</th>
-              <th>Concepto</th>
-              <th>Monto Total (USD)</th>
-              <th>Pagos aplicados</th>
-              <th>Estado</th>
+              <th>Método</th>
+              <th>Monto (USD)</th>
+              <th>Divisa / Tasa</th>
+              <th>Imputaciones</th>
+              <th>Saldo a favor</th>
             </tr>
           </thead>
           <tbody>
-            @for (ch of data.completedCharges; track ch.chargeKey) {
+            @for (p of data.payments; track p.paymentKey) {
               <tr>
-                <td>{{ ch.chargeDate | date: 'dd/MM/yyyy' }}</td>
-                <td><strong>{{ ch.description }}</strong></td>
-                <td class="money">{{ ch.chargeAmount | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
+                <td>{{ p.paymentDate | date: 'dd/MM/yyyy' }}</td>
+                <td>{{ p.paymentMethodName || '—' }}</td>
+                <td class="money positive">{{ p.paymentAmount | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
                 <td>
-                  @for (alloc of ch.allocations; track alloc.paymentAllocationKey) {
-                    <div class="alloc-line">
-                      {{ alloc.amountApplied | currency: 'USD' : 'symbol' : '1.2-2' }}
-                      @if (alloc.paymentMethodName) { · {{ alloc.paymentMethodName }} }
-                      @if (alloc.badge) { ({{ alloc.badge }} @if (alloc.bolivarExchange) { · tasa {{ alloc.bolivarExchange }}}) }
-                    </div>
-                  } @empty {
-                    <span class="muted">Pagado</span>
+                  <strong>{{ p.badge }}</strong> · tasa {{ p.bolivarExchange }}
+                  @if (p.badge === 'VES' && p.vesEquivalent != null) {
+                    <div class="alloc-line">Bs. {{ p.vesEquivalent | number: '1.2-2' }}</div>
                   }
                 </td>
-                <td><span class="charge-badge charge-PAID">Pagado</span></td>
+                <td>
+                  @for (a of p.allocations; track a.paymentAllocationKey) {
+                    <div class="alloc-line">{{ a.chargeDescription || ('Cargo #' + a.charge_chargeKey) }}: {{ a.amountApplied | currency: 'USD' : 'symbol' : '1.2-2' }}</div>
+                  } @empty {
+                    <span class="alloc-line">Disponible como saldo a favor</span>
+                  }
+                </td>
+                <td class="money positive">{{ p.unallocatedAmount > 0 ? (p.unallocatedAmount | currency: 'USD' : 'symbol' : '1.2-2') : '—' }}</td>
               </tr>
             } @empty {
-              <tr>
-                <td colspan="5" class="empty">Aún no registras cargos completados.</td>
-              </tr>
+              <tr><td colspan="6" class="empty">Aún no registras pagos en el período seleccionado.</td></tr>
             }
           </tbody>
         </table>
@@ -165,15 +243,15 @@
           <div class="state-card">Cargando tus torneos...</div>
         } @else {
           @for (tour of myTournaments(); track tour.tourKey) {
-            <article class="state-card" style="text-align: left; display: flex; flex-direction: column; gap: 1rem;">
+            <article class="state-card tour-card">
               <div>
-                <h2 style="margin: 0; color: var(--deep-color, #041162);">{{ tour.tourName }}</h2>
-                <p style="margin: 0.2rem 0 0; font-size: 0.85rem;">{{ tour.modality }} · {{ tour.categoryName || 'Categoría' }} · {{ tour.myLabel }}</p>
+                <h2>{{ tour.tourName }}</h2>
+                <p>{{ tour.modality }} · {{ tour.categoryName || 'Categoría' }} · {{ tour.myLabel }}</p>
               </div>
               @for (st of tour.standings; track st.stageKey) {
                 @for (g of st.groups; track g.groupStageKey) {
                   <div>
-                    <h3 style="margin: 0 0 0.4rem; font-size: 0.9rem;">{{ st.stageName }} — {{ g.groupName }}</h3>
+                    <h3>{{ st.stageName }} — {{ g.groupName }}</h3>
                     <table class="data-table">
                       <thead><tr><th>#</th><th>Participante</th><th>PJ</th><th>G-P</th><th>Pts</th></tr></thead>
                       <tbody>

@@ -2,16 +2,21 @@ import { Component, computed, inject, input, OnInit, signal } from '@angular/cor
 import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { finalize, forkJoin } from 'rxjs';
 import { FinancesService } from '../../services/finances.service';
 import { AuthService } from '../../../auth/services/auth.service';
 import { FinanceModal } from '../../components/finance-modal/finance-modal';
 import {
   accountStatusLabel,
+  chargeOriginLabel,
   chargeProgressPercent,
   chargeStatusLabel,
   getInitials,
 } from '../../utils/finance-labels.util';
+import {
+  extractBlobErrorMessage,
+  triggerBlobDownload,
+} from '../../utils/download-blob.util';
 import type {
   AccountStatus,
   AvailableParticipation,
@@ -48,11 +53,13 @@ export class AccountDetails implements OnInit {
 
   readonly isLoading = signal<boolean>(true);
   readonly isSubmitting = signal<boolean>(false);
+  readonly isExporting = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
   readonly modalError = signal<string | null>(null);
   readonly successMessage = signal<string | null>(null);
 
   readonly chargeStatusLabel = chargeStatusLabel;
+  readonly chargeOriginLabel = chargeOriginLabel;
   readonly accountStatusLabel = accountStatusLabel;
   readonly getInitials = getInitials;
   readonly chargeProgressPercent = chargeProgressPercent;
@@ -500,5 +507,68 @@ export class AccountDetails implements OnInit {
         this.errorMessage.set(err?.error?.message || 'Error al eliminar el pago.');
       },
     });
+  }
+
+  exportStatement(format: 'pdf' | 'csv'): void {
+    const acc = this.account();
+    if (!acc || this.isExporting()) return;
+    this.isExporting.set(true);
+    this.errorMessage.set(null);
+
+    this.financesService
+      .exportAccountStatement(acc.accountKey, format)
+      .pipe(finalize(() => this.isExporting.set(false)))
+      .subscribe({
+        next: (res) => {
+          triggerBlobDownload(res, `estado-cuenta-${acc.accountNumber}.${format}`);
+        },
+        error: async (err) => {
+          this.errorMessage.set(
+            await extractBlobErrorMessage(err, 'No se pudo descargar el estado de cuenta.'),
+          );
+        },
+      });
+  }
+
+  exportAccountCharges(format: 'csv' | 'xlsx'): void {
+    const acc = this.account();
+    if (!acc || this.isExporting()) return;
+    this.isExporting.set(true);
+    this.errorMessage.set(null);
+
+    this.financesService
+      .exportCharges(format, { accountKey: acc.accountKey })
+      .pipe(finalize(() => this.isExporting.set(false)))
+      .subscribe({
+        next: (res) => {
+          triggerBlobDownload(res, `cargos-cuenta-${acc.accountNumber}.${format}`);
+        },
+        error: async (err) => {
+          this.errorMessage.set(
+            await extractBlobErrorMessage(err, 'No se pudieron exportar los cargos de la cuenta.'),
+          );
+        },
+      });
+  }
+
+  exportAccountPayments(format: 'csv' | 'xlsx'): void {
+    const acc = this.account();
+    if (!acc || this.isExporting()) return;
+    this.isExporting.set(true);
+    this.errorMessage.set(null);
+
+    this.financesService
+      .exportPayments(format, { accountKey: acc.accountKey })
+      .pipe(finalize(() => this.isExporting.set(false)))
+      .subscribe({
+        next: (res) => {
+          triggerBlobDownload(res, `pagos-cuenta-${acc.accountNumber}.${format}`);
+        },
+        error: async (err) => {
+          this.errorMessage.set(
+            await extractBlobErrorMessage(err, 'No se pudieron exportar los pagos de la cuenta.'),
+          );
+        },
+      });
   }
 }

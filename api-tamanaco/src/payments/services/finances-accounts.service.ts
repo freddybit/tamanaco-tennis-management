@@ -10,12 +10,16 @@ import { FinancesLedgerService } from './finances-ledger.service';
 import { UpdateFinanceAccountDto } from '../dto/update-finance-account.dto';
 import type { AuthUserDto } from '../../auth/interfaces/auth.interfaces';
 import {
+  AccountMovementDto,
   AvailableParticipationDto,
   FinanceAccountDetailDto,
   FinanceAccountListItemDto,
   FinancesSummaryDto,
+  PlayerAccountStatementDto,
   PlayerSelfAccountDto,
 } from '../interfaces/finance.interfaces';
+import { StatementQueryDto } from '../dto/statement-query.dto';
+import { formatUtcDateIso, parseDateRange } from '../utils/date-range.util';
 import {
   computeAvailableCredit,
   mapChargeDetail,
@@ -239,6 +243,210 @@ export class FinancesAccountsService {
       completedCharges,
       payments: detail.payments,
     };
+  }
+
+  private buildAccountStatement(
+    account: Account,
+    query?: StatementQueryDto,
+  ): PlayerAccountStatementDto {
+    const range = parseDateRange(query?.fromDate, query?.toDate);
+    const detail = this.buildDetail(account);
+
+    const allCharges = detail.charges;
+    const allPayments = detail.payments;
+    const fromTime = range.fromDate?.getTime() ?? null;
+    const toTime = range.toDate?.getTime() ?? null;
+
+    let openingBalanceCents = 0;
+    if (fromTime !== null) {
+      for (const p of allPayments) {
+        if (new Date(p.paymentDate).getTime() < fromTime) {
+          openingBalanceCents += toCents(p.paymentAmount);
+        }
+      }
+      for (const c of allCharges) {
+        if (c.chargeStatus !== 'CANCELLED' && new Date(c.chargeDate).getTime() < fromTime) {
+          openingBalanceCents -= toCents(c.chargeAmount);
+        }
+      }
+    }
+
+    const inPeriod = (dateValue: Date | string): boolean => {
+      const ts = new Date(dateValue).getTime();
+      if (fromTime !== null && ts < fromTime) return false;
+      if (toTime !== null && ts > toTime) return false;
+      return true;
+    };
+
+    const chargesInPeriod = allCharges.filter((c) => inPeriod(c.chargeDate));
+    const paymentsInPeriod = allPayments.filter((p) => inPeriod(p.paymentDate));
+
+    type RawMovement = {
+      timestamp: number;
+      priority: number;
+      entityKey: number;
+      date: Date;
+      type: AccountMovementDto['type'];
+      reference: string;
+      description: string;
+      originLabel: string;
+      amountCents: number;
+      originalChargeAmount?: number;
+      status: string;
+    };
+
+    const rawMovements: RawMovement[] = [];
+
+    const chargeStatusLabelEs: Record<string, string> = {
+      PENDING: 'Pendiente',
+      PARTIAL: 'Abonado',
+      PAID: 'Pagado',
+      CANCELLED: 'Anulado',
+    };
+
+    for (const c of chargesInPeriod) {
+      const isCancelled = c.chargeStatus === 'CANCELLED';
+      rawMovements.push({
+        timestamp: new Date(c.chargeDate).getTime(),
+        priority: isCancelled ? 1 : 0,
+        entityKey: c.chargeKey,
+        date: new Date(c.chargeDate),
+        type: isCancelled ? 'CHARGE_CANCELLED' : 'CHARGE',
+        reference: `Cargo #${c.chargeKey}`,
+        description: c.description,
+        originLabel: c.originLabel,
+        amountCents: toCents(c.chargeAmount),
+        ...(isCancelled ? { originalChargeAmount: c.chargeAmount } : {}),
+        status: chargeStatusLabelEs[c.chargeStatus] ?? c.chargeStatus,
+      });
+    }
+
+    for (const p of paymentsInPeriod) {
+      rawMovements.push({
+        timestamp: new Date(p.paymentDate).getTime(),
+        priority: 2,
+        entityKey: p.paymentKey,
+        date: new Date(p.paymentDate),
+        type: 'PAYMENT',
+        reference: `Pago #${p.paymentKey}`,
+        description: `Pago recibido (${p.badge} · tasa ${p.bolivarExchange.toFixed(2)})`,
+        originLabel: p.paymentMethodName ?? 'Pago',
+        amountCents: toCents(p.paymentAmount),
+        status: p.unallocatedAmount > 0 ? 'Con saldo a favor' : 'Aplicado',
+      });
+    }
+
+    rawMovements.sort((a, b) => {
+      if (a.timestamp !== b.timestamp) return a.timestamp - b.timestamp;
+      if (a.priority !== b.priority) return a.priority - b.priority;
+      return a.entityKey - b.entityKey;
+    });
+
+    let runningCents = openingBalanceCents;
+    let totalChargesCents = 0;
+    let totalPaymentsCents = 0;
+    let cancelledChargesCount = 0;
+
+    const movements: AccountMovementDto[] = rawMovements.map((m) => {
+      let debitUsd = 0;
+      let creditUsd = 0;
+
+      if (m.type === 'CHARGE') {
+        debitUsd = fromCents(m.amountCents);
+        runningCents -= m.amountCents;
+        totalChargesCents += m.amountCents;
+      } else if (m.type === 'PAYMENT') {
+        creditUsd = fromCents(m.amountCents);
+        runningCents += m.amountCents;
+        totalPaymentsCents += m.amountCents;
+      } else {
+        cancelledChargesCount += 1;
+      }
+
+      return {
+        date: m.date,
+        type: m.type,
+        reference: m.reference,
+        description: m.description,
+        originLabel: m.originLabel,
+        debitUsd,
+        creditUsd,
+        ...(m.originalChargeAmount !== undefined
+          ? { originalChargeAmount: m.originalChargeAmount }
+          : {}),
+        runningBalance: fromCents(runningCents),
+        status: m.status,
+      };
+    });
+
+    const totalPendingCents = allCharges
+      .filter((c) => c.chargeStatus === 'PENDING' || c.chargeStatus === 'PARTIAL')
+      .reduce((sum, c) => sum + toCents(c.balanceRemaining), 0);
+
+    return {
+      generatedAt: new Date(),
+      account: {
+        accountKey: detail.accountKey,
+        accountNumber: detail.accountNumber,
+        statusAccount: detail.statusAccount,
+        balance: detail.balance,
+        creditLimit: detail.creditLimit,
+        availableCredit: detail.availableCredit,
+        currency: detail.currency,
+        lastPaymentDate: detail.lastPaymentDate,
+        lastChargeDate: detail.lastChargeDate,
+        createdAt: detail.createdAt,
+        updatedAt: detail.updatedAt,
+        player_profileKey: account.player_profileKey,
+      },
+      player: detail.player,
+      delinquencyStatus: detail.delinquencyStatus,
+      totalPending: fromCents(totalPendingCents),
+      period: {
+        fromDate: range.fromDate ? formatUtcDateIso(range.fromDate) : null,
+        toDate: range.toDate ? formatUtcDateIso(range.toDate) : null,
+        openingBalance: fromCents(openingBalanceCents),
+        closingBalance: fromCents(runningCents),
+        totalChargesInPeriod: fromCents(totalChargesCents),
+        totalPaymentsInPeriod: fromCents(totalPaymentsCents),
+        cancelledChargesCount,
+      },
+      charges: chargesInPeriod,
+      payments: paymentsInPeriod,
+      movements,
+    };
+  }
+
+  async getMyStatement(
+    user: AuthUserDto,
+    query?: StatementQueryDto,
+  ): Promise<PlayerAccountStatementDto> {
+    if (user.playerKey == null) {
+      throw new NotFoundException(
+        'El perfil autenticado no tiene un jugador vinculado.',
+      );
+    }
+
+    const account = await this.accountRepository.findDetailByPlayerKey(user.playerKey);
+    if (!account) {
+      throw new NotFoundException(
+        'No se encontró una cuenta financiera asociada a tu perfil de jugador.',
+      );
+    }
+
+    return this.buildAccountStatement(account, query);
+  }
+
+  async getAccountStatementById(
+    accountKey: number,
+    query?: StatementQueryDto,
+  ): Promise<PlayerAccountStatementDto> {
+    const account = await this.accountRepository.findDetailById(accountKey);
+    if (!account) {
+      throw new NotFoundException(`Cuenta financiera #${accountKey} no encontrada`);
+    }
+
+    return this.buildAccountStatement(account, query);
   }
 
   async getAvailableParticipations(accountKey: number): Promise<AvailableParticipationDto[]> {

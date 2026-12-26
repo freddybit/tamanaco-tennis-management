@@ -6,14 +6,22 @@
       <h1>Historial Global de Pagos</h1>
       <p class="subtitle">Consulta y filtra pagos registrados en USD con su divisa recibida y tasa de cambio.</p>
     </div>
-    @if (authService.hasPermission('payments:create')) {
-      <button type="button" class="btn-primary" (click)="openCreateModal()">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
-          <path d="M12 5v14M5 12h14" />
-        </svg>
-        <span>Registrar pago</span>
+    <div class="header-actions">
+      <button type="button" class="btn-secondary" [disabled]="isExporting()" (click)="exportFile('csv')">
+        {{ isExporting() ? 'Exportando...' : 'Exportar CSV' }}
       </button>
-    }
+      <button type="button" class="btn-secondary" [disabled]="isExporting()" (click)="exportFile('xlsx')">
+        {{ isExporting() ? 'Exportando...' : 'Exportar Excel' }}
+      </button>
+      @if (authService.hasPermission('payments:create')) {
+        <button type="button" class="btn-primary" (click)="openCreateModal()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          <span>Registrar pago</span>
+        </button>
+      }
+    </div>
   </header>
 
   @if (successMessage()) {
@@ -25,6 +33,12 @@
 
   <section class="filters-card">
     <form [formGroup]="filterForm" (ngSubmit)="applyFilters()" class="filters-form">
+      <select formControlName="accountKey" aria-label="Filtrar por jugador">
+        <option value="">Todos los jugadores</option>
+        @for (acc of accounts(); track acc.accountKey) {
+          <option [value]="acc.accountKey">#{{ acc.accountNumber }} — {{ acc.player.fullName }}</option>
+        }
+      </select>
       <select formControlName="paymentMethodKey" aria-label="Filtrar por método">
         <option value="">Todos los métodos</option>
         @for (m of paymentMethods(); track m.payMetKey) {
@@ -75,7 +89,12 @@
               </td>
               <td class="money">{{ p.paymentAmount | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
               <td><span class="badge-pill">{{ p.badge }}</span></td>
-              <td>{{ p.bolivarExchange }}</td>
+              <td>
+                {{ p.bolivarExchange }}
+                @if (p.badge === 'VES' && p.vesEquivalent != null) {
+                  <span class="ves-note">Bs. {{ p.vesEquivalent | number: '1.2-2' }}</span>
+                }
+              </td>
               <td>{{ p.paymentMethodName || '—' }}</td>
               <td>
                 {{ p.allocatedAmount | currency: 'USD' : 'symbol' : '1.2-2' }}

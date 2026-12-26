@@ -21,6 +21,86 @@
 
 ---
 
+## 2026-12-26 — [SPEC-023..025] Implementación, Verificación Paralela y SQA en Verde (Exportaciones y Estado de Cuenta Anti-IDOR)
+- **Equipo / Fase**: Equipo 3 (Implementación + Verificadores paralelos solo-lectura) y Equipo 4 (SQA Estático y Dinámico)
+- **Rama / PR**: `feature/SPEC-023-025-payments-exports-and-statement` (commits trazables desde `dev`: `9d18ed7`, `2bf0a4f`, `6caf2cd`, `68971cb`, `9b9ce81`; pendiente PR hacia `dev` — Gate 3)
+- **Spec / Diseño**: `docs/specs/SPEC-023-.../{spec,design}.md`, `docs/specs/SPEC-024-.../{spec,design}.md`, `docs/specs/SPEC-025-.../{spec,design}.md`, `docs/adr/0004-finance-exports-and-anti-idor-statement-architecture.md`
+- **Cambios realizados**:
+  - **BD (`sql/`)**: sin cambios DDL (39 tablas, 56 FKs, 26 permisos reutilizando `payments:read` y `payments:read_self`).
+  - **Backend (`api-tamanaco/` — `2bf0a4f`, `6caf2cd`, `9b9ce81`)**:
+    - Dependencias: `exceljs`, `pdfkit@0.17.2` (build CJS estable compatible con Jest y Node 22) y `@types/pdfkit`.
+    - CORS en `src/main.ts`: `exposedHeaders: ['Content-Disposition']`.
+    - `SPEC-023`: `date-range.util.ts`, `csv.util.ts` (BOM UTF-8, RFC-4180, mitigación CWE-1236, nombres sanitizados), `charges-query.dto.ts`, `payments-query.dto.ts`, enriquecimiento de `finance.interfaces.ts`/`finance-mapper.util.ts` (`originType`, `originLabel`, `isDoublesSplit`, `vesEquivalent`, `accountNumber`), `charge.repository.ts`/`payment.repository.ts` (`participation.double`, filtros `singles`/`doubles`, `countByFilters`), `FinancesExportService` (`MAX_EXPORT_ROWS = 10_000`, Excel `Cargos`+`Resumen` excluyendo anulados del neto, `Pagos`+`Detalle de Imputaciones`), y `@Get('export')` declarado antes de `@Get(':id')` en `ChargesController` y `PaymentsController`.
+    - `SPEC-024`: `statement-query.dto.ts` (`SelfAccountQueryDto` vacío, `StatementQueryDto`, `StatementExportQueryDto` con `ValidationPipe(forbidNonWhitelisted)`), `buildAccountStatement`/`getMyStatement`/`getAccountStatementById` en `FinancesAccountsService` (saldo corrido exacto en centavos, `CANCELLED` sin efecto en saldo, `openingBalance`/`closingBalance`), `StatementExportService` (`pdfkit` institucional con altura dinámica `doc.heightOfString` y CSV seguro), rutas `my-account/statement`, `my-account/statement/export` y `accounts/:accountKey/statement/export`, suite de integración HTTP anti-IDOR `payments-anti-idor.integration.spec.ts` y ampliación E2E `test/payments.e2e-spec.ts` (`PLAYER A` vs `PLAYER B`).
+  - **Frontend (`front-tamanaco/` — `68971cb`, `9b9ce81`)**:
+    - `finance.model.ts`, `finances.service.ts` (`getCharges`, `exportCharges`, `exportPayments`, `getMyStatement`, `exportMyStatement`, `exportAccountStatement` como `Blob`), `download-blob.util.ts` (SSR-safe con fallback `FileReader` para `jsdom`), `finance-labels.util.ts`.
+    - Ruta `/backoffice/finances/charges` (`RenderMode.Client`, `permissionGuard('payments:read')`), 4ta pestaña en `FinancesNav` y `BackofficeSidebar`, nueva página `ManageCharges`, filtro `accountKey` + exportación + equivalente `Bs.` en `ManagePayments`, barra de descargas PDF/CSV/Excel en `AccountDetails`, y ampliación de `PlayerSelfProfile` (`/my-profile`: 4 pestañas incl. `Mis Torneos` sin regresión, filtro fechas con saldo inicial/cierre, descargas autenticadas PDF/CSV).
+    - Pruebas Vitest: `download-blob.util.spec.ts`, `manage-charges.spec.ts`, `manage-payments.spec.ts`, actualización de `finances.service.spec.ts` y `player-self-profile.spec.ts`.
+  - **Notion**: fichas `SPEC-023`, `SPEC-024` y `SPEC-025` actualizadas a `Listo para Despliegue` (`SPEC-026` intacta como bloque posterior pendiente Gate 1).
+- **Verificación y SQA**:
+  - **Verificadores paralelos solo-lectura (`verify_implementation.py`)**: Ronda 1 **`overall_status: PASS`** (`DB: PASS`, `Backend: PASS`, `Frontend: PASS`, `0` bloqueantes) + 3 mejoras de pulido aplicadas en `9b9ce81` (altura dinámica PDF, `#accountNumber` en `ManageCharges`, `vesEquivalent != null`).
+  - **SQA (`run_sqa_pipeline.py`) sobre `9b9ce81`**: **`overall_status: PASS`** (`static: PASS`, `dynamic: PASS`, `0` defectos):
+    - `verify-schema-sync.js`: **39/39 tablas, 39 drop tables, 56/56 FKs, 0 errores (`SCHEMA_SYNC_PASS`)**.
+    - `nest build`: exit 0 | `tsc -p tsconfig.app.json --noEmit`: exit 0 | `ng build --configuration production`: exit 0 (3 rutas prerenderizadas; bundle inicial `788.57 kB`; `account-details.css` `6.16 kB`, `player-self-profile.css` `5.44 kB` — todos `< 8 kB`).
+    - Jest Backend: **`30/30` suites, `133/133` tests PASSED** (incl. `payments-anti-idor.integration.spec.ts`).
+    - Vitest Frontend: **`10/10` suites, `21/21` tests PASSED** en `finances/` (`27/33` suites, `58/64` tests en corrida completa; 6 fallos preexistentes en scaffolds CLI no tocados).
+    - Seguridad: 0 `.env`, 0 secretos, SQL parametrizado, DTOs cerrados anti-IDOR, anti-CSV-injection, `Cache-Control: no-store`, 0 sinks XSS.
+- **Pendientes / Bloqueos**:
+  - **Docker Desktop apagado** (`localhost:5433` cerrado, `DATABASE_URL_TEST` sin definir): `test/payments.e2e-spec.ts` no corrió contra PostgreSQL real en esta máquina (matriz anti-IDOR HTTP validada en Jest vía `payments-anti-idor.integration.spec.ts`).
+  - **Gate 3**: esperando aprobación humana para push, PR y merge de `feature/SPEC-023-025-payments-exports-and-statement` hacia `dev`. Bloque posterior `SPEC-026` (registro multi-divisa con `originalAmount`) listo en `docs/specs/SPEC-026-.../spec.md`.
+
+---
+
+## 2026-12-26 — [DESIGN-023..025] Diseño Técnico y ADR-0004 de Exportaciones y Estado de Cuenta Propio Anti-IDOR (Pendiente Gate 2)
+- **Equipo / Fase**: Equipo 2 — Diseño y Arquitectura (`team-2-design`)
+- **Rama / PR**: `dev` (documentación de diseño antes de Gate 2; `SPEC-026` reservada para bloque posterior)
+- **Spec / Diseño**: `docs/specs/SPEC-023-backoffice-charges-and-payments-exports/design.md`, `docs/specs/SPEC-024-player-self-statement-and-anti-idor-isolation/design.md`, `docs/specs/SPEC-025-frontend-finances-exports-and-self-statement-ui/design.md`, `docs/adr/0004-finance-exports-and-anti-idor-statement-architecture.md`
+- **Cambios realizados**:
+  - **ADR-0004**: documentadas las decisiones clave (generación server-side con `exceljs`, `pdfkit` + `@types/pdfkit` y helper nativo `csv.util.ts` con UTF-8 BOM y neutralización contra *CSV Formula Injection*; aislamiento **anti-IDOR en doble capa** combinando `ValidationPipe(forbidNonWhitelisted: true)` con RBAC + derivación exclusiva de `@CurrentUser()`; límite `MAX_EXPORT_ROWS = 10_000`; normalización inclusiva de fechas `date-range.util.ts`; `exposedHeaders: ['Content-Disposition']` en CORS; descargas `Blob` autenticadas en Angular y control de presupuesto CSS `< 8 kB`).
+  - **Diseño `SPEC-023`**: DTOs `ChargesQueryDto`/`ChargesExportQueryDto`/`PaymentsQueryDto`/`PaymentsExportQueryDto`, origen `Producto`/`Torneo Singles`/`Torneo Dobles (50/50)` vía `participation.double`, `countByFilters`, `FinancesExportService` (hojas `Cargos`+`Resumen` excluyendo anulados del neto, y `Pagos`+`Detalle de Imputaciones` con `vesEquivalent`) y rutas `@Get('export')` declaradas antes de `@Get(':id')`.
+  - **Diseño `SPEC-024`**: `SelfAccountQueryDto` vacío, `StatementQueryDto`, `StatementExportQueryDto`, algoritmo `buildAccountStatement` en centavos exactos (`openingBalance`/`runningBalance`/`closingBalance` con `CANCELLED` sin efecto en saldo), `StatementExportService` (PDF institucional con `pdfkit` y CSV seguro), rutas `my-account/statement`, `my-account/statement/export`, `accounts/:accountKey/statement/export` y plan E2E anti-IDOR (`PLAYER A` vs `PLAYER B` + `ADMIN` + `STAFF`).
+  - **Diseño `SPEC-025`**: ruta `/backoffice/finances/charges` (`RenderMode.Client`, `permissionGuard('payments:read')`), 4ta pestaña en `FinancesNav` y `BackofficeSidebar`, `ManageCharges`, filtro `accountKey` + exportación en `ManagePayments`, descargas PDF/CSV/Excel en `AccountDetails` (`account-details.css < 7.8 kB`), ampliación de `PlayerSelfProfile` (`/my-profile`, 4 pestañas + filtro fechas + PDF/CSV), `download-blob.util.ts` y pruebas Vitest.
+  - **Specs & Notion**: Gate 1 marcado como aprobado en `SPEC-023..025/spec.md`; las 3 fichas actualizadas a `Pendiente Gate 2` en Notion (`SPEC-026` intacta como bloque posterior).
+- **Decisiones tomadas**: ejecutar la implementación en 1 rama feature (`feature/SPEC-023-025-payments-exports-and-statement`) desde `dev` con commits trazables por spec (`SPEC-023` → `SPEC-024` → `SPEC-025`), seguido de Verificadores paralelos (`verify_implementation.py`) y SQA (`run_sqa_pipeline.py`).
+- **Verificación y SQA**: contratos verificados contra `main.ts`, `payments.module.ts`, `money.util.ts`, `participation.entity.ts`, `app.routes.ts`, `app.routes.server.ts`, `auth.interceptor.ts`, `backoffice-sidebar.html` y tamaños actuales de CSS (`account-details.css` 7.37 kB, `player-self-profile.css` 4.83 kB).
+- **Pendientes / Bloqueos**: **Esperando aprobación humana de Gate 2** antes de iniciar Equipo 3 (Implementación + Verificadores + SQA).
+
+---
+
+## 2026-12-26 — [SPEC-026] Análisis de Requisitos de Registro Multi-divisa de Pagos con Conversión a USD (Bloque Posterior — Pendiente Gate 1)
+- **Equipo / Fase**: Equipo 1 — Análisis de Requisitos (`team-1-requirements`)
+- **Rama / PR**: `dev` (documentación de spec antes de Gate 1; bloque posterior separado a `SPEC-023..025`)
+- **Spec / Diseño**: `docs/specs/SPEC-026-multicurrency-payment-entry-and-usd-conversion/spec.md`
+- **Cambios realizados**:
+  - **Notion**: creada ficha `SPEC-026` en *Requisitos y Prototipos por Módulo* (`Módulo: Pagos`, `Prioridad: Alta`, `Estado: Pendiente Gate 1`) y vinculada en *Prototipo Pagos* (`TMN-2`) como bloque posterior independiente.
+  - **Git (`docs/specs/`)**: redactado contrato espejo `spec.md` sin alterar `SPEC-023`, `SPEC-024` ni `SPEC-025`.
+- **Decisiones tomadas** (confirmadas con Product Owner):
+  - **Conversión a USD**: `USD` tasa fija `1` (`USD = originalAmount`) | `VES` tasa en Bs/USD (`USD = round(originalAmount / bolivarExchange, 2)`) | `EUR` tasa en USD/EUR (`USD = round(originalAmount * bolivarExchange, 2)`). Libro mayor permanece en `USD`.
+  - **BD**: agregar `Payment.originalAmount NUMERIC(12,2) NOT NULL`, ampliar `Payment.bolivarExchange` a `NUMERIC(12,4) NOT NULL`, y aplicar migración aditiva e idempotente (sin `drop.sql`) con backfill seguro en Neon dev.
+  - **Secuenciación**: bloque separado posterior a `SPEC-023..025` (rama objetivo `feature/SPEC-026-multicurrency-payment-conversion`).
+- **Verificación y SQA**: ficha creada en Notion, `TMN-2` actualizado y contrato `spec.md` sincronizado bidireccionalmente.
+- **Pendientes / Bloqueos**: **Esperando aprobación humana de Gate 1** (para iniciar Diseño de `SPEC-023..025` primero, dejando `SPEC-026` lista para su bloque posterior). Sin cambios en `sql/`, `api-tamanaco/` ni `front-tamanaco/`.
+
+---
+
+## 2026-12-26 — [SPEC-023..025] Análisis de Requisitos de Exportaciones y Estado de Cuenta Propio Anti-IDOR (Pendiente Gate 1)
+- **Equipo / Fase**: Equipo 1 — Análisis de Requisitos (`team-1-requirements`)
+- **Rama / PR**: `dev` (documentación de specs antes de Gate 1)
+- **Spec / Diseño**: `docs/specs/SPEC-023-backoffice-charges-and-payments-exports/spec.md`, `docs/specs/SPEC-024-player-self-statement-and-anti-idor-isolation/spec.md`, `docs/specs/SPEC-025-frontend-finances-exports-and-self-statement-ui/spec.md`
+- **Cambios realizados**:
+  - **Notion**: creadas 3 fichas (`SPEC-023`..`SPEC-025`) en *Requisitos y Prototipos por Módulo* (`Módulo: Pagos`, `Prioridad: Alta`, `Estado: Pendiente Gate 1`) y ampliada la ficha maestra *Prototipo Pagos* (`TMN-2`) con las 5 decisiones confirmadas y enlaces nativos a las 3 nuevas specs.
+  - **Git (`docs/specs/`)**: redactados los 3 contratos espejo `spec.md` con reglas de negocio, matriz anti-IDOR, permisos RBAC y criterios de aceptación *Given / When / Then*.
+- **Decisiones tomadas** (confirmadas con Product Owner):
+  - **Formatos**: Backoffice (Cargos y Pagos): **CSV + Excel (`.xlsx`)** | Estado de cuenta del jugador (propio y `AccountDetails`): **PDF + CSV**.
+  - **Ubicación UI Backoffice**: nueva 4ta pestaña y vista global **Historial de cargos** (`/backoffice/finances/charges`), filtro por jugador/cuenta (`accountKey`) y exportación en **Historial de pagos** (`/backoffice/finances/payments`), y descarga de estado de cuenta PDF/CSV en `AccountDetails`.
+  - **Columnas, moneda/tasa e imputaciones**: Cargos distingue `Producto` / `Torneo Singles` / `Torneo Dobles (50/50)` con totales excluyendo anulados en Excel; Pagos incluye `Monto (USD)`, `Divisa (badge)`, `Tasa (Bs/USD)`, `Equivalente (Bs.)` si `badge === 'VES'`, resumen legible de imputaciones y segunda hoja `Detalle de Imputaciones` en Excel. CSV con UTF-8 BOM, RFC-4180 y mitigación contra *CSV Formula Injection*.
+  - **Estado de cuenta propio (`/my-profile`) y seguridad anti-IDOR**: resumen completo, movimientos cronológicos con saldo corrido (`openingBalance`/`closingBalance`), cargos (incluyendo `CANCELLED` claramente marcado), pagos aplicados, filtro opcional por fechas y descargas autenticadas vía `HttpClient` (`Blob` + `Bearer`). Derivación exclusiva de `playerKey`/`accountKey` desde `@CurrentUser()` en `/finances/my-account/**`, bloqueo `403 Forbidden` para `PLAYER` en endpoints administrativos y pruebas unitarias/E2E anti-IDOR obligatorias.
+  - **RBAC y límites**: reutiliza `payments:read` (`ADMIN`/`STAFF`) y `payments:read_self` (`PLAYER`) sin nuevos permisos en `sql/insert-rbac.sql` (26 permisos); límite máximo de **10.000 filas** por exportación; 0 resultados descarga archivo válido con encabezados (`200 OK`).
+- **Verificación y SQA**: 3/3 fichas creadas en Notion (`SPEC-023..025`), ficha maestra `TMN-2` actualizada y 3/3 contratos `spec.md` sincronizados bidireccionalmente.
+- **Pendientes / Bloqueos**: **Esperando aprobación humana de Gate 1** sobre `SPEC-023`, `SPEC-024` y `SPEC-025` antes de pasar a Equipo 2 (Diseño Técnico + ADR). Sin cambios en `sql/`, `api-tamanaco/` ni `front-tamanaco/`.
+
+---
+
 ## 2026-12-25 — [SPEC-019] Sincronización No Destructiva del Esquema de Torneos en Neon dev
 - **Equipo / Fase**: Equipo 5 / Ops — Sincronización de BD dev
 - **Rama / PR**: `fix/SPEC-019-neon-schema-sync` (desde `dev` `21b05ac`; pendiente PR hacia `dev`)

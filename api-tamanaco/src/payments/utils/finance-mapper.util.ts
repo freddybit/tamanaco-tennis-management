@@ -4,6 +4,7 @@ import { Payment } from '../entities/payment.entity';
 import { Player } from '../../players/entities/player.entity';
 import {
   ChargeDetailDto,
+  ChargeOriginType,
   ChargeStatus,
   DelinquencyStatus,
   PaymentAllocationSummaryDto,
@@ -68,11 +69,57 @@ export function computeAvailableCredit(balance: number | string, creditLimit: nu
   return fromCents(Math.max(0, toCents(balance) + toCents(creditLimit)));
 }
 
+export function computeVesEquivalent(
+  paymentAmount: number | string,
+  badge: string | null | undefined,
+  bolivarExchange: number | string,
+): number | null {
+  if ((badge ?? '').toUpperCase() !== 'VES') {
+    return null;
+  }
+  const rate = Number(bolivarExchange);
+  if (!Number.isFinite(rate) || rate <= 0) {
+    return null;
+  }
+  return fromCents(Math.round(toCents(paymentAmount) * rate));
+}
+
+export function resolveChargeOriginMeta(charge: Charge): {
+  origin: 'product' | 'participation';
+  originType: ChargeOriginType;
+  originLabel: string;
+  isDoublesSplit: boolean;
+} {
+  if (charge.product_productKey !== null && charge.product_productKey !== undefined) {
+    return {
+      origin: 'product',
+      originType: 'product',
+      originLabel: 'Producto',
+      isDoublesSplit: false,
+    };
+  }
+  const isDoubles =
+    charge.participation?.double_doubleKey !== null &&
+    charge.participation?.double_doubleKey !== undefined;
+  if (isDoubles) {
+    return {
+      origin: 'participation',
+      originType: 'tournament_doubles',
+      originLabel: 'Torneo Dobles (50/50)',
+      isDoublesSplit: true,
+    };
+  }
+  return {
+    origin: 'participation',
+    originType: 'tournament_singles',
+    originLabel: 'Torneo Singles',
+    isDoublesSplit: false,
+  };
+}
+
 export function mapChargeDetail(charge: Charge, includePlayer = false): ChargeDetailDto {
-  const origin: 'product' | 'participation' =
-    charge.product_productKey !== null && charge.product_productKey !== undefined
-      ? 'product'
-      : 'participation';
+  const { origin, originType, originLabel, isDoublesSplit } =
+    resolveChargeOriginMeta(charge);
 
   const description =
     origin === 'product'
@@ -103,7 +150,13 @@ export function mapChargeDetail(charge: Charge, includePlayer = false): ChargeDe
     product_productKey: charge.product_productKey,
     participation_parKey: charge.participation_parKey,
     account_accountKey: charge.account_accountKey,
+    ...(charge.account?.accountNumber !== undefined
+      ? { accountNumber: charge.account.accountNumber }
+      : {}),
     origin,
+    originType,
+    originLabel,
+    isDoublesSplit,
     description,
     productBasePrice:
       origin === 'product' && charge.product ? roundMoney(charge.product.productPrice) : null,
@@ -141,12 +194,20 @@ export function mapPaymentDetail(payment: Payment, includePlayer = false): Payme
     paymentAmount: fromCents(paymentCents),
     paymentDate: payment.paymentDate,
     bolivarExchange: roundMoney(payment.bolivarExchange),
+    vesEquivalent: computeVesEquivalent(
+      fromCents(paymentCents),
+      payment.badge,
+      payment.bolivarExchange,
+    ),
     transmitter: payment.transmitter,
     receptor: payment.receptor,
     badge: payment.badge,
     paymentMethod_payMetKey: payment.paymentMethod_payMetKey,
     paymentMethodName: payment.paymentMethod?.typeMethod ?? null,
     account_accountKey: payment.account_accountKey,
+    ...(payment.account?.accountNumber !== undefined
+      ? { accountNumber: payment.account.accountNumber }
+      : {}),
     allocatedAmount: fromCents(allocatedCents),
     unallocatedAmount: fromCents(Math.max(0, paymentCents - allocatedCents)),
     allocations,

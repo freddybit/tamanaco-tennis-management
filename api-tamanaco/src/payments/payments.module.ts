@@ -26,6 +26,8 @@ import { ProductService } from './services/product.service';
 import { PaymentMethodService } from './services/payment-method.service';
 import { FinancesAccountsService } from './services/finances-accounts.service';
 import { FinancesLedgerService } from './services/finances-ledger.service';
+import { FinancesExportService } from './services/finances-export.service';
+import { StatementExportService } from './services/statement-export.service';
 import { ChargesService } from './services/charges.service';
 
 @Module({
@@ -57,6 +59,8 @@ import { ChargesService } from './services/charges.service';
     PaymentMethodService,
     FinancesAccountsService,
     FinancesLedgerService,
+    FinancesExportService,
+    StatementExportService,
     PaymentRepository,
     ChargeRepository,
     PaymentAllocationRepository,
