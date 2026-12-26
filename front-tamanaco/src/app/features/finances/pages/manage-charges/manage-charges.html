@@ -99,6 +99,7 @@
                 <a [routerLink]="['/backoffice/finances/accounts', ch.account_accountKey]" class="player-link">
                   {{ ch.player?.fullName || ('Cuenta #' + ch.account_accountKey) }}
                 </a>
+                <div class="alloc-chip">#{{ ch.accountNumber || ch.account_accountKey }}</div>
               </td>
               <td>
                 <span class="origin-pill origin-{{ ch.originType || ch.origin }}">

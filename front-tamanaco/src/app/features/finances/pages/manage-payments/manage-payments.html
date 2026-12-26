@@ -91,7 +91,7 @@
               <td><span class="badge-pill">{{ p.badge }}</span></td>
               <td>
                 {{ p.bolivarExchange }}
-                @if (p.badge === 'VES' && p.vesEquivalent) {
+                @if (p.badge === 'VES' && p.vesEquivalent != null) {
                   <span class="ves-note">Bs. {{ p.vesEquivalent | number: '1.2-2' }}</span>
                 }
               </td>

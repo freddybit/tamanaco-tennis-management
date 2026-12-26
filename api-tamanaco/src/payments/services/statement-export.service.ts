@@ -257,7 +257,7 @@ export class StatementExportService {
             : m.description;
           const cells = [
             formatUtcDateDisplay(m.date),
-            `${MOVEMENT_TYPE_LABELS[m.type]}\n${m.reference}`.replace('\n', ' '),
+            `${MOVEMENT_TYPE_LABELS[m.type]} ${m.reference}`,
             concept,
             m.originLabel,
             m.debitUsd > 0 ? formatUsd(m.debitUsd) : '-',
@@ -288,19 +288,15 @@ export class StatementExportService {
         y += 16;
       } else {
         statement.charges.forEach((ch) => {
-          ensureSpace(16);
           const statusEs = CHARGE_STATUS_LABELS[ch.chargeStatus] ?? ch.chargeStatus;
+          const line = `${formatUtcDateDisplay(ch.chargeDate)}  ·  #${ch.chargeKey} ${ch.description} [${ch.originLabel}]  —  Monto: ${formatUsd(ch.chargeAmount)} | Abonado: ${formatUsd(ch.paidAmount)} | Restante: ${formatUsd(ch.balanceRemaining)}  (${statusEs})`;
+          doc.fontSize(8).font('Helvetica');
+          const lineHeight = Math.max(14, doc.heightOfString(line, { width: contentWidth }) + 4);
+          ensureSpace(lineHeight);
           doc
             .fillColor(ch.chargeStatus === 'CANCELLED' ? muted : '#111827')
-            .fontSize(8)
-            .font('Helvetica')
-            .text(
-              `${formatUtcDateDisplay(ch.chargeDate)}  ·  #${ch.chargeKey} ${ch.description} [${ch.originLabel}]  —  Monto: ${formatUsd(ch.chargeAmount)} | Abonado: ${formatUsd(ch.paidAmount)} | Restante: ${formatUsd(ch.balanceRemaining)}  (${statusEs})`,
-              40,
-              y,
-              { width: contentWidth },
-            );
-          y += 14;
+            .text(line, 40, y, { width: contentWidth });
+          y += lineHeight;
         });
       }
 
@@ -314,21 +310,15 @@ export class StatementExportService {
         y += 16;
       } else {
         statement.payments.forEach((p) => {
-          ensureSpace(20);
           const vesNote = p.vesEquivalent !== null ? ` · Eq. Bs. ${p.vesEquivalent.toFixed(2)}` : '';
           const creditNote =
             p.unallocatedAmount > 0 ? ` · Saldo a favor: ${formatUsd(p.unallocatedAmount)}` : '';
-          doc
-            .fillColor('#111827')
-            .fontSize(8)
-            .font('Helvetica')
-            .text(
-              `${formatUtcDateDisplay(p.paymentDate)}  ·  Pago #${p.paymentKey} (${p.paymentMethodName ?? 'Método'})  —  ${formatUsd(p.paymentAmount)} USD [${p.badge} · tasa ${p.bolivarExchange.toFixed(2)}${vesNote}]${creditNote}`,
-              40,
-              y,
-              { width: contentWidth },
-            );
-          y += 14;
+          const line = `${formatUtcDateDisplay(p.paymentDate)}  ·  Pago #${p.paymentKey} (${p.paymentMethodName ?? 'Método'})  —  ${formatUsd(p.paymentAmount)} USD [${p.badge} · tasa ${p.bolivarExchange.toFixed(2)}${vesNote}]${creditNote}`;
+          doc.fontSize(8).font('Helvetica');
+          const lineHeight = Math.max(14, doc.heightOfString(line, { width: contentWidth }) + 4);
+          ensureSpace(lineHeight);
+          doc.fillColor('#111827').text(line, 40, y, { width: contentWidth });
+          y += lineHeight;
         });
       }
 

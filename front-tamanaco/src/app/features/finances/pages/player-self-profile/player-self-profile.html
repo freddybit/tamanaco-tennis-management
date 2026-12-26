@@ -218,7 +218,7 @@
                 <td class="money positive">{{ p.paymentAmount | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
                 <td>
                   <strong>{{ p.badge }}</strong> · tasa {{ p.bolivarExchange }}
-                  @if (p.badge === 'VES' && p.vesEquivalent) {
+                  @if (p.badge === 'VES' && p.vesEquivalent != null) {
                     <div class="alloc-line">Bs. {{ p.vesEquivalent | number: '1.2-2' }}</div>
                   }
                 </td>
