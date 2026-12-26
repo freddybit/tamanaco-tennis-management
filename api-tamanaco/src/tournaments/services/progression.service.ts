@@ -26,6 +26,7 @@ export class ProgressionService {
 
   private async checkAndWriteSlot(
     manager: EntityManager,
+    sourceTourKey: number | null,
     targetMatchKey: number | null,
     targetSlot: number | null,
     participation: Participation | null,
@@ -34,9 +35,22 @@ export class ProgressionService {
 
     const targetMatch = await manager.findOne(Match, {
       where: { matchKey: targetMatchKey },
-      relations: { playerMatches: true, recordStatusMatches: { matchStatus: true } },
+      relations: {
+        tournamentStage: true,
+        playerMatches: true,
+        recordStatusMatches: { matchStatus: true },
+      },
     });
     if (!targetMatch) return null;
+    if (
+      sourceTourKey != null &&
+      targetMatch.tournamentStage?.tournament_tourKey != null &&
+      targetMatch.tournamentStage.tournament_tourKey !== sourceTourKey
+    ) {
+      throw new BadRequestException(
+        `El partido destino #${targetMatchKey} pertenece a otro torneo y no puede recibir resultados cruzados.`,
+      );
+    }
 
     const targetStatus = latestMatchStatusName(targetMatch.recordStatusMatches);
     const currentInSlot = (targetMatch.playerMatches ?? []).find(
@@ -89,9 +103,12 @@ export class ProgressionService {
     ]);
 
     const affected: number[] = [];
+    const sourceTourKey =
+      match.tournamentStage?.tournament_tourKey ?? winnerPar?.tournament_tourKey ?? null;
 
     const winnerTarget = await this.checkAndWriteSlot(
       manager,
+      sourceTourKey,
       match.nextWinnerMatchKey,
       match.nextWinnerSlot,
       winnerPar,
@@ -100,6 +117,7 @@ export class ProgressionService {
 
     const loserTarget = await this.checkAndWriteSlot(
       manager,
+      sourceTourKey,
       match.nextLoserMatchKey,
       match.nextLoserSlot,
       loserPar,

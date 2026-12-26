@@ -446,6 +446,32 @@ export class StagesService {
       });
       if (!stage) throw new NotFoundException(`Fase #${stageKey} no encontrada`);
 
+      if (
+        dto.slot1ParticipationKey &&
+        dto.slot2ParticipationKey &&
+        dto.slot1ParticipationKey === dto.slot2ParticipationKey
+      ) {
+        throw new BadRequestException(
+          'Los slots 1 y 2 de un partido no pueden tener la misma inscripción.',
+        );
+      }
+
+      for (const [label, targetKey] of [
+        ['nextWinnerMatchKey', dto.nextWinnerMatchKey],
+        ['nextLoserMatchKey', dto.nextLoserMatchKey],
+      ] as Array<[string, number | null | undefined]>) {
+        if (!targetKey) continue;
+        const target = await queryRunner.manager.findOne(Match, {
+          where: { matchKey: targetKey },
+          relations: { tournamentStage: true },
+        });
+        if (!target || target.tournamentStage?.tournament_tourKey !== tourKey) {
+          throw new BadRequestException(
+            `${label} (#${targetKey}) debe existir y pertenecer al torneo #${tourKey}.`,
+          );
+        }
+      }
+
       const savedMatch = await queryRunner.manager.save(
         Match,
         queryRunner.manager.create(Match, {
@@ -534,6 +560,37 @@ export class StagesService {
         throw new ConflictException(
           'No se puede modificar los slots de un partido ya finalizado.',
         );
+      }
+
+      if (
+        dto.slot1ParticipationKey &&
+        dto.slot2ParticipationKey &&
+        dto.slot1ParticipationKey === dto.slot2ParticipationKey
+      ) {
+        throw new BadRequestException(
+          'Los slots 1 y 2 de un partido no pueden tener la misma inscripción.',
+        );
+      }
+
+      for (const [label, targetKey] of [
+        ['nextWinnerMatchKey', dto.nextWinnerMatchKey],
+        ['nextLoserMatchKey', dto.nextLoserMatchKey],
+      ] as Array<[string, number | null | undefined]>) {
+        if (targetKey == null) continue;
+        if (targetKey === matchKey) {
+          throw new BadRequestException(
+            `${label} no puede referenciarse al mismo partido (#${matchKey}).`,
+          );
+        }
+        const target = await queryRunner.manager.findOne(Match, {
+          where: { matchKey: targetKey },
+          relations: { tournamentStage: true },
+        });
+        if (!target || target.tournamentStage?.tournament_tourKey !== tourKey) {
+          throw new BadRequestException(
+            `${label} (#${targetKey}) debe existir y pertenecer al torneo #${tourKey}.`,
+          );
+        }
       }
 
       if (dto.roundNumber !== undefined) match.roundNumber = dto.roundNumber;
