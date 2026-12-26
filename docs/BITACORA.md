@@ -21,6 +21,22 @@
 
 ---
 
+## 2026-12-26 — [DESIGN-026] Merge PR #8, Cierre Gate 1 y Diseño Técnico + ADR-0005 de Pagos Multi-divisa (Pendiente Gate 2)
+- **Equipo / Fase**: Equipo 1 (Cierre Gate 1) y Equipo 2 — Diseño y Arquitectura (`team-2-design`)
+- **Rama / PR**: `feature/SPEC-026-multicurrency-payment-conversion` (creada desde `dev` `6b69a7d`, tras merge de **PR #8** `SPEC-023..025`)
+- **Spec / Diseño**: `docs/specs/SPEC-026-multicurrency-payment-entry-and-usd-conversion/{spec,design}.md`, `docs/adr/0005-multicurrency-payment-conversion-and-additive-migration.md`
+- **Cambios realizados**:
+  - **Git / PR #8**: mergeado PR #8 (`SPEC-023..025`) hacia `dev` (`6b69a7d`), sincronizado `dev` local y creada rama `feature/SPEC-026-multicurrency-payment-conversion`.
+  - **Gate 1 (`SPEC-026/spec.md`)**: aprobado con las 3 precisiones de contrato (`originalAmount` reemplaza `paymentAmount` en body vía `forbidNonWhitelisted`, tasa `1` fija/opcional en `USD` y `400` al cambiar `badge` a `VES`/`EUR` sin tasa en `PATCH`, `vesEquivalent` exacto desde `originalAmount` y evolución de columnas en CSV/Excel/PDF).
+  - **ADR-0005**: documentada la decisión de persistir `originalAmount NUMERIC(12,2) NOT NULL`, ampliar `bolivarExchange` a `NUMERIC(12,4) NOT NULL`, ejecutar conversión autoritativa en servidor con aritmética exacta `BigInt` (`roundHalfUpDiv`), mantener el libro mayor en `USD` y aplicar migración aditiva e idempotente sin `drop.sql`.
+  - **Diseño (`SPEC-026/design.md`)**: plan de migración `sql/apply-multicurrency-payments-update.sql` + `.agents/scripts/apply-multicurrency-payments-db.js` para Neon dev, entidad TypeORM, `roundRate`/`convertPaymentToUsd` en `money.util.ts`, DTOs, reglas de `PaymentsService`, actualización de exportaciones (`SPEC-023`) y estado de cuenta (`SPEC-024`), utilidad/formularios/previews en `AccountDetails`/`ManagePayments`/`PlayerSelfProfile` (presupuesto `account-details.css < 7.8 kB`) y matriz de pruebas mapeada a los 7 escenarios *Given/When/Then*.
+  - **Notion**: ficha `SPEC-026` (`TMN-31`) actualizada a `Pendiente Gate 2` con enlaces a `spec.md`, `design.md` y `ADR-0005`.
+- **Decisiones tomadas**: no modificar `sql/`, `api-tamanaco/` ni `front-tamanaco/` hasta recibir aprobación humana explícita de **Gate 2**.
+- **Verificación y SQA**: merge PR #8 confirmado en `dev` (`6b69a7d`); contratos contrastados contra `sql/create.sql`, `payment.entity.ts`, `money.util.ts`, `payments.service.ts`, `finance-mapper.util.ts`, `finances-export.service.ts`, `statement-export.service.ts`, `finances-accounts.service.ts`, `finance.model.ts` y tamaños actuales de CSS (`account-details.css` `7.37 kB`).
+- **Pendientes / Bloqueos**: **Esperando aprobación humana de Gate 2** para iniciar Equipo 3 (Implementación + Verificadores paralelos) ↔ Equipo 4 (SQA).
+
+---
+
 ## 2026-12-26 — [SPEC-023..025] Implementación, Verificación Paralela y SQA en Verde (Exportaciones y Estado de Cuenta Anti-IDOR)
 - **Equipo / Fase**: Equipo 3 (Implementación + Verificadores paralelos solo-lectura) y Equipo 4 (SQA Estático y Dinámico)
 - **Rama / PR**: `feature/SPEC-023-025-payments-exports-and-statement` (commits trazables desde `dev`: `9d18ed7`, `2bf0a4f`, `6caf2cd`, `68971cb`, `9b9ce81`; pendiente PR hacia `dev` — Gate 3)
