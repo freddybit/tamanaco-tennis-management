@@ -15,14 +15,18 @@ import { Player } from '../players/entities/player.entity';
 import { ProductsController } from './controllers/products.controller';
 import { PaymentMethodsController } from './controllers/payment-methods.controller';
 import { FinancesAccountsController } from './controllers/finances-accounts.controller';
+import { ChargesController } from './controllers/charges.controller';
 import { ProductRepository } from './repositories/product.repository';
 import { PaymentRepository } from './repositories/payment.repository';
 import { PaymentMethodRepository } from './repositories/payment-method.repository';
 import { AccountRepository } from './repositories/account.repository';
+import { ChargeRepository } from './repositories/charge.repository';
+import { PaymentAllocationRepository } from './repositories/payment-allocation.repository';
 import { ProductService } from './services/product.service';
 import { PaymentMethodService } from './services/payment-method.service';
 import { FinancesAccountsService } from './services/finances-accounts.service';
 import { FinancesLedgerService } from './services/finances-ledger.service';
+import { ChargesService } from './services/charges.service';
 
 @Module({
   imports: [
@@ -41,17 +45,21 @@ import { FinancesLedgerService } from './services/finances-ledger.service';
   ],
   controllers: [
     PaymentsController,
+    ChargesController,
     ProductsController,
     PaymentMethodsController,
     FinancesAccountsController,
   ],
   providers: [
     PaymentsService,
+    ChargesService,
     ProductService,
     PaymentMethodService,
     FinancesAccountsService,
     FinancesLedgerService,
     PaymentRepository,
+    ChargeRepository,
+    PaymentAllocationRepository,
     ProductRepository,
     PaymentMethodRepository,
     AccountRepository,
